@@ -4,7 +4,7 @@ const KEY = 'greeting-helper:v1';
 const defaults = () => ({
   contacts: [],
   sent: [], // { contactId, occasionId, date, text }
-  settings: { useAI: true, myCity: '', imageStyle: 'watercolor' },
+  settings: { useAI: true, myCity: '', imageStyle: 'watercolor', signature: '' },
 });
 
 export function load() {

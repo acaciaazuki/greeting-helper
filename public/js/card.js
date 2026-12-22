@@ -174,7 +174,7 @@ export function wrapText(ctx, text, maxWidth) {
 }
 
 // 畫出整張卡：背景＋大字祝福＋小字日期＋下方的問候語。字全部由網頁畫，不會有錯字。
-export async function renderCard(canvas, occasion, { background = null, subtitle = '', message = '' } = {}) {
+export async function renderCard(canvas, occasion, { background = null, subtitle = '', message = '', signature = '' } = {}) {
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
   const hasMsg = Boolean(message && message.trim());
@@ -202,7 +202,8 @@ export async function renderCard(canvas, occasion, { background = null, subtitle
   }
 
   // 下方：問候語。字級依字數自動縮小，底色依那塊圖片的明暗和複雜程度自動調整透明度
-  if (hasMsg) drawMessage(ctx, message.trim(), p);
+  const sig = (signature || '').trim().slice(0, 30);
+  if (hasMsg || sig) drawMessage(ctx, message.trim(), p, sig);
   return canvas;
 }
 
@@ -222,7 +223,7 @@ function analyzeRegion(ctx, x, y, w, h) {
   }
 }
 
-function drawMessage(ctx, message, p) {
+function drawMessage(ctx, message, p, signature = '') {
   const maxW = 760;
   // 字數少用大一點的字，字數多就縮小，盡量不超過 5 行
   let fs = 36, lines;
@@ -232,12 +233,19 @@ function drawMessage(ctx, message, p) {
     if (lines.length <= 5 || fs <= 26) break;
     fs -= 2;
   }
-  lines = lines.slice(0, 8);
+  lines = message ? lines.slice(0, 8) : [];
   const lh = Math.round(fs * 1.55);
-  const textW = Math.max(...lines.map((l) => ctx.measureText(l).width));
+  // 署名：小一號的字，靠右放在問候語下面
+  const sfs = Math.max(24, fs - 6);
+  const sigText = signature ? `—— ${signature}` : '';
+  ctx.font = `400 ${sfs}px ${FONT}`;
+  const sigW = sigText ? ctx.measureText(sigText).width : 0;
+  const sigH = sigText ? Math.round(sfs * 1.7) : 0;
+  ctx.font = `400 ${fs}px ${FONT}`;
+  const textW = Math.max(sigW, ...lines.map((l) => ctx.measureText(l).width));
   const padX = 34, padY = 26;
   const boxW = Math.min(W - 120, textW + padX * 2);
-  const boxH = lines.length * lh + padY * 2;
+  const boxH = lines.length * lh + sigH + padY * 2;
   const x0 = (W - boxW) / 2;
   const y0 = H - 64 - boxH;
 
@@ -256,6 +264,11 @@ function drawMessage(ctx, message, p) {
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   ctx.font = `400 ${fs}px ${FONT}`;
   lines.forEach((ln, i) => ctx.fillText(ln, x0 + padX, y0 + padY + lh / 2 + i * lh));
+  if (sigText) {
+    ctx.font = `400 ${sfs}px ${FONT}`;
+    ctx.textAlign = 'right';
+    ctx.fillText(sigText, x0 + boxW - padX, y0 + padY + lines.length * lh + sigH / 2);
+  }
   ctx.restore();
 }
 

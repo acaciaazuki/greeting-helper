@@ -189,6 +189,11 @@ async function renderPreview() {
     canvas,
     el('p', { class: 'muted', id: 'busy' }, busyText()),
     text,
+    el('label', {}, '署名（印在卡片上，只存在這台裝置）', el('input', { value: state.settings.signature || '', maxlength: 30, placeholder: '例如 小麒、行銷部 王小明', oninput: (e) => {
+      state.settings.signature = e.target.value; persist();
+      clearTimeout(renderPreview.t);
+      renderPreview.t = setTimeout(() => drawCurrent(canvas), 300);
+    } })),
     el('p', { class: 'muted small' }, current.source === 'AI' ? '這句是 AI 寫的，名字由這台裝置自己加上。' : '這句是用內建範本組出來的。'),
     el('div', { class: 'actions' },
       el('button', { class: 'pill', onclick: () => (aiReady && state.settings.useAI ? newAIText() : (current.body = composeTemplate(occasion, current.tone, avoidList(contact)), current.edited = null, renderPreview())) }, '換一句'),
@@ -207,7 +212,7 @@ async function renderPreview() {
 
 function drawCurrent(canvas) {
   if (!current) return null;
-  return renderCard(canvas, current.occasion, { background: current.bgBlob, subtitle: fmtDate(todayStr()), message: finalText() });
+  return renderCard(canvas, current.occasion, { background: current.bgBlob, subtitle: fmtDate(todayStr()), message: finalText(), signature: state.settings.signature || '' });
 }
 
 const finalText = () => current.edited || greetingText();
@@ -306,6 +311,8 @@ function renderSettings() {
       el('p', { class: aiReady ? '' : 'muted' }, aiReady ? 'AI 已連上。' : 'AI 還沒連上，現在用內建範本和插畫。'),
       el('label', { class: 'inline' }, el('input', { type: 'checkbox', checked: state.settings.useAI, onchange: (e) => { state.settings.useAI = e.target.checked; persist(); } }), '用 AI 寫問候語和畫背景'),
       el('p', { class: 'muted small' }, '送給 AI 的只有「哪個節日或天氣、對方是什麼關係、正式或輕鬆」，不會送出名字、城市或任何聯絡人資料。')),
+    el('section', { class: 'card oat' }, el('h2', {}, '署名'),
+      el('label', {}, '每張問候卡都會印上這個署名', el('input', { value: state.settings.signature || '', maxlength: 30, placeholder: '例如 小麒、行銷部 王小明', oninput: (e) => { state.settings.signature = e.target.value; persist(); } }))),
     el('section', { class: 'card plain' }, el('h2', {}, '資料'),
       el('p', { class: 'muted small' }, '聯絡人和傳過的紀錄只存在這台裝置的瀏覽器裡。清除瀏覽器資料或換手機前，先下載備份。'),
       el('div', { class: 'actions' },
