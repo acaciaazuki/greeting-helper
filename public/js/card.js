@@ -193,26 +193,62 @@ export async function renderCard(canvas, occasion, { background = null, subtitle
     ctx.fillText(subtitle, W / 2, top + 215);
   }
 
-  // 下方：問候語
-  if (hasMsg) {
-    const maxW = 780;
-    let fs = 46, lines;
-    for (;;) {
-      ctx.font = `400 ${fs}px ${FONT}`;
-      lines = wrapText(ctx, message.trim(), maxW);
-      if (lines.length <= 6 || fs <= 32) break;
-      fs -= 2;
-    }
-    lines = lines.slice(0, 9);
-    const lh = Math.round(fs * 1.6);
-    const boxH = lines.length * lh + 76;
-    const y0 = H - 70 - boxH;
-    ctx.fillStyle = 'rgba(244, 241, 236, 0.86)';
-    roundRect(ctx, 110, y0, 860, boxH, 40); ctx.fill();
-    ctx.fillStyle = p.ink; ctx.textAlign = 'left';
-    lines.forEach((ln, i) => ctx.fillText(ln, 150, y0 + 38 + lh / 2 + i * lh));
-  }
+  // 下方：問候語。字級依字數自動縮小，底色依那塊圖片的明暗和複雜程度自動調整透明度
+  if (hasMsg) drawMessage(ctx, message.trim(), p);
   return canvas;
+}
+
+// 看一塊區域的平均亮度和明暗變化（變化大＝圖案複雜）
+function analyzeRegion(ctx, x, y, w, h) {
+  try {
+    const d = ctx.getImageData(Math.round(x), Math.round(y), Math.round(w), Math.round(h)).data;
+    let sum = 0, sq = 0, n = 0;
+    for (let i = 0; i < d.length; i += 16) { // 每 4 個像素取 1 個
+      const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      sum += l; sq += l * l; n++;
+    }
+    const lum = sum / n;
+    return { lum, std: Math.sqrt(Math.max(0, sq / n - lum * lum)) };
+  } catch {
+    return { lum: 200, std: 60 };
+  }
+}
+
+function drawMessage(ctx, message, p) {
+  const maxW = 760;
+  // 字數少用大一點的字，字數多就縮小，盡量不超過 5 行
+  let fs = 36, lines;
+  for (;;) {
+    ctx.font = `400 ${fs}px ${FONT}`;
+    lines = wrapText(ctx, message, maxW);
+    if (lines.length <= 5 || fs <= 26) break;
+    fs -= 2;
+  }
+  lines = lines.slice(0, 8);
+  const lh = Math.round(fs * 1.55);
+  const textW = Math.max(...lines.map((l) => ctx.measureText(l).width));
+  const padX = 34, padY = 26;
+  const boxW = Math.min(W - 120, textW + padX * 2);
+  const boxH = lines.length * lh + padY * 2;
+  const x0 = (W - boxW) / 2;
+  const y0 = H - 64 - boxH;
+
+  // 依背景決定底色和字色：亮背景用淡米白底＋深字，暗背景用淡深灰底＋淺字
+  const { lum, std } = analyzeRegion(ctx, x0, y0, boxW, boxH);
+  const light = lum >= 130;
+  const alpha = Math.min(0.62, Math.max(0.3, 0.3 + (std / 80) * 0.3 + (light ? 0 : 0.05)));
+  ctx.fillStyle = light ? `rgba(244, 241, 236, ${alpha.toFixed(2)})` : `rgba(58, 54, 51, ${alpha.toFixed(2)})`;
+  roundRect(ctx, x0, y0, boxW, boxH, 30); ctx.fill();
+
+  // 字加一點柔和的光暈，底色淡的時候也看得清楚
+  ctx.save();
+  ctx.fillStyle = light ? p.ink : '#F4F1EC';
+  ctx.shadowColor = light ? 'rgba(244, 241, 236, 0.9)' : 'rgba(40, 37, 35, 0.8)';
+  ctx.shadowBlur = 8;
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.font = `400 ${fs}px ${FONT}`;
+  lines.forEach((ln, i) => ctx.fillText(ln, x0 + padX, y0 + padY + lh / 2 + i * lh));
+  ctx.restore();
 }
 
 export function canvasBlob(canvas) {
