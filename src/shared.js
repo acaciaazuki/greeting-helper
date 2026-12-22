@@ -35,10 +35,10 @@ const SCENES = {
   hot: ['a glass of iced drink with summer sunshine and leafy shadows', 'a watermelon slice and an electric fan', 'a shady tree by a blue swimming pool', 'shaved ice dessert on a cafe table'],
 };
 const NAMES_EN = {
-  newyear: "New Year's Day", chuxi: 'Chinese New Year\'s Eve', chunjie: 'Chinese Lunar New Year', yuanxiao: 'the Lantern Festival',
+  newyear: "New Year's Day", chuxi: 'Lunar New Year\'s Eve', chunjie: 'Lunar New Year', yuanxiao: 'the Lantern Festival',
   duanwu: 'the Dragon Boat Festival', qixi: 'Qixi Festival', zhongqiu: 'the Mid-Autumn Festival', chongyang: 'the Double Ninth Festival',
   mother: "Mother's Day", father: "Father's Day", teacher: "Teachers' Day", valentine: "Valentine's Day", labor: 'Labor Day',
-  christmas: 'Christmas', dongzhi: 'the Chinese Winter Solstice festival (Dongzhi)', cold: 'a cold snap', rain: 'a rainy day', hot: 'a hot summer day',
+  christmas: 'Christmas', dongzhi: 'the Winter Solstice festival', cold: 'a cold snap', rain: 'a rainy day', hot: 'a hot summer day',
 };
 const TERMS_EN = {
   xiaohan: 'Minor Cold, deep winter', dahan: 'Major Cold, the coldest time of winter', lichun: 'Start of Spring', yushui: 'Rain Water, early spring drizzle',
@@ -66,7 +66,7 @@ export const STYLES = {
   lineart: { p: 'minimalist single-line art drawing with lots of white space' },
   oil: { p: 'textured impasto oil painting' },
   riso: { p: 'risograph print illustration with grainy texture and limited spot colors' },
-  ink: { p: 'Chinese ink wash painting with light color' },
+  ink: { p: 'East Asian ink wash painting with light color, no calligraphy' },
   // 卡通／角色設定
   anime: { p: 'Japanese anime background art, cel shading, soft lighting' },
   chibi: { p: 'cute chibi cartoon style with big heads and small bodies' },
