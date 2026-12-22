@@ -9,6 +9,7 @@ export const OCCASIONS = {
   hanlu: '寒露', shuangjiang: '霜降', lidong: '立冬', xiaoxue: '小雪', daxue: '大雪', dongzhi: '冬至',
   cold: '寒流來襲、氣溫驟降', rain: '下雨天', hot: '天氣炎熱',
 };
+const WEATHER = ['cold', 'rain', 'hot'];
 export const RELATIONS = ['主管', '長輩', '同事', '客戶', '朋友', '家人'];
 export const TONES = { formal: '正式、有禮貌', casual: '輕鬆、親切' };
 
@@ -45,7 +46,7 @@ export function greetingMessages(id, relation, tone) {
   return [
     { role: 'system', content: '你是幫台灣上班族寫問候訊息的助理。只用台灣常用的繁體中文。' },
     { role: 'user', content:
-      `請寫一則「${OCCASIONS[id]}」的問候訊息，對象是我的${relation}，語氣${TONES[tone]}。\n`
+      `請寫一則「${OCCASIONS[id]}」的問候訊息，對象是我的${relation}，語氣${TONES[tone]}。${WEATHER.includes(id) ? '' : '今天就是這個日子，不要寫成「即將到來」或「臨近」。'}\n`
       + '規則：2 到 3 句、60 字以內；不要寫稱呼、名字或署名，開頭直接進入內容；不要用表情符號以外的特殊格式；'
       + '只輸出訊息本身，不要加引號或說明。/no_think' },
   ];
