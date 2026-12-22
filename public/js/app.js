@@ -179,7 +179,11 @@ async function renderPreview() {
   box.hidden = false;
   const { contact, occasion } = current;
   const canvas = el('canvas', { class: 'cardimg', 'aria-label': `${occasion.wish || occasion.name}問候卡` });
-  const text = el('textarea', { rows: 4, 'aria-label': '問候語，可以直接修改', oninput: (e) => { current.edited = e.target.value; } }, current.edited || greetingText());
+  const text = el('textarea', { rows: 4, 'aria-label': '問候語，可以直接修改', oninput: (e) => {
+    current.edited = e.target.value;
+    clearTimeout(renderPreview.t);
+    renderPreview.t = setTimeout(() => drawCurrent(canvas), 300); // 改字時圖片上的字跟著更新
+  } }, current.edited || greetingText());
   box.replaceChildren(
     el('h2', {}, '問候卡預覽', el('small', {}, contact ? `　給 ${contact.name}` : '　範例')),
     canvas,
@@ -194,8 +198,13 @@ async function renderPreview() {
       el('button', { class: 'pill dark', onclick: share }, '分享')),
     el('button', { class: 'link', onclick: markSent }, contact ? `我傳給${contact.name}了，記下來` : ''),
   );
-  await renderCard(canvas, occasion, { background: current.bgBlob, subtitle: fmtDate(todayStr()) });
   current.canvas = canvas;
+  await drawCurrent(canvas);
+}
+
+function drawCurrent(canvas) {
+  if (!current) return null;
+  return renderCard(canvas, current.occasion, { background: current.bgBlob, subtitle: fmtDate(todayStr()), message: finalText() });
 }
 
 const finalText = () => current.edited || greetingText();

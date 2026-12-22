@@ -96,12 +96,16 @@ const MOTIF_OF = {
   mother: 'flowers', father: 'flowers', teacher: 'flowers', valentine: 'flowers', chongyang: 'flowers', qixi: 'moon',
 };
 
-export function paintPlaceholder(ctx, occasion) {
+// compact：上下都有字卡時，把插畫縮小放在中間
+export function paintPlaceholder(ctx, occasion, compact = false) {
   const p = paletteFor(occasion);
   const g = ctx.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, p.bg1); g.addColorStop(1, p.bg2);
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  if (compact) { ctx.translate(W / 2, 640); ctx.scale(0.6, 0.6); ctx.translate(-W / 2, -H / 2); }
   (MOTIFS[MOTIF_OF[occasion.id] || 'leaves'])(ctx, p);
+  ctx.restore();
 }
 
 // ---------- AI 背景（有快取）----------
@@ -145,30 +149,68 @@ function roundRect(ctx, x, y, w, h, r) {
 
 const FONT = '"Noto Serif TC", "Songti TC", "PMingLiU", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", serif';
 
-// 畫出整張卡：背景＋大字祝福＋小字日期
-export async function renderCard(canvas, occasion, { background = null, subtitle = '' } = {}) {
+// 中文斷行：一個字一個字量寬度，標點不放在行首
+const NO_START = '，。、！？；：」』）,.!?;:)';
+export function wrapText(ctx, text, maxWidth) {
+  const lines = [];
+  for (const para of String(text).split(/\n+/)) {
+    let line = '';
+    for (const ch of para) {
+      if (ctx.measureText(line + ch).width > maxWidth && line && !NO_START.includes(ch)) {
+        lines.push(line); line = ch;
+      } else line += ch;
+    }
+    if (line) lines.push(line);
+  }
+  return lines;
+}
+
+// 畫出整張卡：背景＋大字祝福＋小字日期＋下方的問候語。字全部由網頁畫，不會有錯字。
+export async function renderCard(canvas, occasion, { background = null, subtitle = '', message = '' } = {}) {
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
+  const hasMsg = Boolean(message && message.trim());
   if (background) {
-    try { drawCover(ctx, await loadImg(background)); } catch { paintPlaceholder(ctx, occasion); }
+    try { drawCover(ctx, await loadImg(background)); } catch { paintPlaceholder(ctx, occasion, hasMsg); }
   } else {
-    paintPlaceholder(ctx, occasion);
+    paintPlaceholder(ctx, occasion, hasMsg);
   }
   const p = paletteFor(occasion);
-  // 半透明米白底，讓字在任何背景上都看得清楚
-  // 有 AI 背景時字放上方，避開畫面中間的主角；內建插畫的主角在下方，字放中間
-  const top = background ? 110 : 470;
-  ctx.fillStyle = 'rgba(244, 241, 236, 0.80)';
-  roundRect(ctx, 140, top, 800, 330, 48); ctx.fill();
-  ctx.fillStyle = p.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.textBaseline = 'middle';
+
+  // 上方：大字祝福和日期（半透明米白底，任何背景都看得清楚）
+  const top = background || hasMsg ? 80 : 470;
+  ctx.fillStyle = 'rgba(244, 241, 236, 0.82)';
+  roundRect(ctx, 140, top, 800, 270, 48); ctx.fill();
+  ctx.fillStyle = p.ink; ctx.textAlign = 'center';
   const wish = occasion.wish || occasion.name;
-  let size = 132;
+  let size = 124;
   ctx.font = `600 ${size}px ${FONT}`;
   while (ctx.measureText(wish).width > 700 && size > 60) { size -= 6; ctx.font = `600 ${size}px ${FONT}`; }
-  ctx.fillText(wish, W / 2, top + 140);
+  ctx.fillText(wish, W / 2, top + (subtitle ? 115 : 135));
   if (subtitle) {
-    ctx.fillStyle = '#8A827C'; ctx.font = `400 40px ${FONT}`;
-    ctx.fillText(subtitle, W / 2, top + 255);
+    ctx.fillStyle = '#8A827C'; ctx.font = `400 38px ${FONT}`;
+    ctx.fillText(subtitle, W / 2, top + 215);
+  }
+
+  // 下方：問候語
+  if (hasMsg) {
+    const maxW = 780;
+    let fs = 46, lines;
+    for (;;) {
+      ctx.font = `400 ${fs}px ${FONT}`;
+      lines = wrapText(ctx, message.trim(), maxW);
+      if (lines.length <= 6 || fs <= 32) break;
+      fs -= 2;
+    }
+    lines = lines.slice(0, 9);
+    const lh = Math.round(fs * 1.6);
+    const boxH = lines.length * lh + 76;
+    const y0 = H - 70 - boxH;
+    ctx.fillStyle = 'rgba(244, 241, 236, 0.86)';
+    roundRect(ctx, 110, y0, 860, boxH, 40); ctx.fill();
+    ctx.fillStyle = p.ink; ctx.textAlign = 'left';
+    lines.forEach((ln, i) => ctx.fillText(ln, 150, y0 + 38 + lh / 2 + i * lh));
   }
   return canvas;
 }
