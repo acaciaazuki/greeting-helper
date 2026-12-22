@@ -2,7 +2,7 @@ import { todayStr, occasionsOn, upcoming, addDays, weekday, hasLunarData } from 
 import { load, save, uid, exportBackup, importBackup, clearImages } from './store.js';
 import { RELATIONS, TONES, WEATHER_OCCASIONS, composeTemplate, fullGreeting, aiGreeting } from './greetings.js';
 import { cityWeather, normalizeCity } from './weather.js';
-import { renderCard, aiBackground, canvasBlob } from './card.js';
+import { renderCard, aiBackground, canvasBlob, STYLE_OPTIONS } from './card.js';
 import { icsFor } from './ics.js';
 
 const state = load();
@@ -158,7 +158,7 @@ async function newAIImage(fresh) {
   const c = current;
   setBusy('image', true);
   try {
-    c.bgBlob = await aiBackground(c.occasion, { fresh });
+    c.bgBlob = await aiBackground(c.occasion, { fresh, style: state.settings.imageStyle || 'watercolor' });
   } catch {
     toast('AI 暫時畫不出來，先用內建插畫');
   }
@@ -193,6 +193,9 @@ async function renderPreview() {
     el('div', { class: 'actions' },
       el('button', { class: 'pill', onclick: () => (aiReady && state.settings.useAI ? newAIText() : (current.body = composeTemplate(occasion, current.tone, avoidList(contact)), current.edited = null, renderPreview())) }, '換一句'),
       aiReady && state.settings.useAI ? el('button', { class: 'pill', onclick: () => newAIImage(true) }, '換一張圖') : null,
+      aiReady && state.settings.useAI ? el('label', { class: 'stylepick' }, '畫風',
+        el('select', { 'aria-label': '畫風', onchange: (e) => { state.settings.imageStyle = e.target.value; persist(); newAIImage(false); } },
+          STYLE_OPTIONS.map(([v, t]) => el('option', { value: v, selected: v === (state.settings.imageStyle || 'watercolor') }, t)))) : null,
       el('button', { class: 'pill', onclick: saveImage }, '存成圖片'),
       el('button', { class: 'pill', onclick: copyText }, '複製文字'),
       el('button', { class: 'pill dark', onclick: share }, '分享')),

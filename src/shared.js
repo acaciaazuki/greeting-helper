@@ -13,33 +13,52 @@ const WEATHER = ['cold', 'rain', 'hot'];
 export const RELATIONS = ['主管', '長輩', '同事', '客戶', '朋友', '家人'];
 export const TONES = { formal: '正式、有禮貌', casual: '輕鬆、親切' };
 
-// 圖片描述：只有場景，沒有任何個人資料
+// 圖片描述：只有場景，沒有任何個人資料。每個場合準備幾種場景，每次隨機挑一種。
 const SCENES = {
-  newyear: 'a quiet sunrise over soft hills, a few paper lanterns',
-  chuxi: 'a warm family dinner table seen from afar, steaming dishes, paper lanterns',
-  chunjie: 'plum blossom branches and round paper lanterns',
-  yuanxiao: 'a bowl of tangyuan rice balls and glowing paper lanterns at night',
-  duanwu: 'bamboo leaf rice dumplings (zongzi) tied with string, calm river with a dragon boat in the distance',
-  qixi: 'a starry night sky with a gentle milky way',
-  zhongqiu: 'a large full moon, soft clouds, a few round mooncakes and a teapot',
-  chongyang: 'chrysanthemum flowers on a mountain path in autumn',
-  mother: 'a bouquet of carnations in a ceramic vase',
-  father: 'a cup of tea and a folded newspaper on a wooden table by a window',
-  teacher: 'a stack of books, a pencil and a small potted plant on a desk',
-  valentine: 'a few roses and soft ribbons',
-  labor: 'a cup of coffee on a sunny windowsill, relaxing day off',
-  christmas: 'a small decorated pine tree, wrapped gifts and soft fairy lights',
-  dongzhi: 'a ceramic bowl of pink and white tangyuan rice balls in warm soup, winter window',
-  cold: 'a knitted scarf, a mug of hot tea and frosty window, cold winter morning',
-  rain: 'a transparent umbrella and gentle rain drops on a city street',
-  hot: 'a glass of iced drink, summer sunshine and leafy shadows',
+  newyear: ['a quiet sunrise over soft hills', 'fireworks blooming over a calm city skyline at dusk', 'a fresh wall calendar, a cup of tea and morning light by a window', 'a mountain trail at dawn with a few birds'],
+  chuxi: ['a warm family dinner table with steaming dishes and paper lanterns', 'a cozy living room at night with red lanterns and tangerines', 'dumplings being folded on a wooden table'],
+  chunjie: ['plum blossom branches and round paper lanterns', 'a bowl of tangerines and red envelopes on a table', 'a traditional courtyard gate with spring couplets left blank', 'a lion dance head resting beside firecrackers'],
+  yuanxiao: ['a bowl of tangyuan and glowing paper lanterns at night', 'a lantern festival street with many floating lanterns', 'a child-sized rabbit lantern on a stone path'],
+  duanwu: ['bamboo leaf rice dumplings (zongzi) tied with string', 'a dragon boat race on a calm river', 'mugwort and calamus leaves hanging by a wooden door', 'colorful scented sachets on a table'],
+  qixi: ['a starry night sky with a gentle milky way', 'magpies flying across a night sky', 'two paper boats floating under the stars'],
+  zhongqiu: ['a large full moon over soft clouds', 'mooncakes and a teapot on a balcony under the full moon', 'a white rabbit looking up at the full moon in a meadow', 'pomelo, mooncakes and osmanthus flowers on a table'],
+  chongyang: ['chrysanthemum flowers on a mountain path in autumn', 'an old pavilion on a hill with autumn trees', 'a cup of chrysanthemum tea on a stone table'],
+  mother: ['a bouquet of carnations in a ceramic vase', 'a sunny kitchen with fresh flowers on the table', 'a hand-knitted scarf and a pink carnation'],
+  father: ['a cup of tea and a folded newspaper on a wooden table by a window', 'a fishing rod by a quiet lake at morning', 'a necktie and a handwritten card on a desk'],
+  teacher: ['a stack of books, a pencil and a small potted plant on a desk', 'an empty classroom filled with afternoon sunlight', 'a red apple on a teacher desk with chalk'],
+  valentine: ['a few roses and soft ribbons', 'two coffee cups side by side on a cafe table', 'a bouquet of tulips wrapped in paper'],
+  labor: ['a cup of coffee on a sunny windowsill, a relaxing day off', 'a hammock between two trees in a park', 'a bicycle parked by a riverside path'],
+  christmas: ['a small decorated pine tree with wrapped gifts and soft fairy lights', 'a snowy village street with warm windows at night', 'gingerbread cookies and hot cocoa by a fireplace', 'a wreath on a wooden door with snow'],
+  dongzhi: ['a ceramic bowl of pink and white tangyuan in warm soup by a winter window', 'a family kitchen table with tangyuan being rolled by hand', 'a snowy rooftop view at dusk with a warm lit window', 'steaming dumplings and tangyuan on a wooden tray'],
+  cold: ['a knitted scarf, a mug of hot tea and a frosty window', 'a person in a warm coat walking on a cold misty street', 'a cat curled up on a wool blanket beside a heater', 'bare winter trees under a pale sky'],
+  rain: ['a transparent umbrella and gentle raindrops on a city street', 'raindrops on a window with blurred city lights', 'rain boots and an umbrella by a front door', 'a quiet tea house seen through rain'],
+  hot: ['a glass of iced drink with summer sunshine and leafy shadows', 'a watermelon slice and an electric fan', 'a shady tree by a blue swimming pool', 'shaved ice dessert on a cafe table'],
 };
-const TERM_SCENE = (name) => `a calm seasonal landscape that reflects the Chinese solar term ${name}, plants and sky`;
+const TERM_SCENES = (name) => [
+  `a calm seasonal landscape that reflects the Chinese solar term ${name}, plants and sky`,
+  `seasonal fruits and flowers on a table for the Chinese solar term ${name}`,
+  `a countryside field and farmhouse during the Chinese solar term ${name}`,
+];
 
-export function imagePrompt(id) {
-  const scene = SCENES[id] || TERM_SCENE(OCCASIONS[id]);
-  return `${scene}. Soft muted Morandi color palette (dusty rose, sage green, oatmeal beige, grey blue), gentle watercolor illustration, `
-    + 'airy and light mood, main subject placed in the lower half, calm empty background in the upper third, no text, no letters, no characters, no words, no watermark.';
+// 畫風：使用者在網頁上選，伺服器只接受這份清單裡的值
+export const STYLES = {
+  watercolor: 'gentle watercolor illustration',
+  flat: 'flat vector illustration with simple clean shapes',
+  pencil: 'soft colored pencil drawing with visible paper texture',
+  papercut: 'layered paper cut art with soft shadows',
+  oil: 'textured impasto oil painting',
+  photo: 'soft-focus film photograph with natural light',
+  ink: 'Chinese ink wash painting with light color',
+};
+
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+export function imagePrompt(id, style = 'watercolor') {
+  const scene = pick(SCENES[id] || TERM_SCENES(OCCASIONS[id]));
+  const styleText = STYLES[style] ? STYLES[style] : pick(Object.values(STYLES));
+  return `${scene}. Soft muted Morandi color palette (dusty rose, sage green, oatmeal beige, grey blue), ${styleText}, `
+    + 'airy and light mood, main subject placed in the lower half, calm empty background in the upper third, '
+    + 'no text, no letters, no characters, no words, no watermark.';
 }
 
 export function greetingMessages(id, relation, tone) {

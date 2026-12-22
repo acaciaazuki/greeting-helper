@@ -109,17 +109,25 @@ export function paintPlaceholder(ctx, occasion, compact = false) {
 }
 
 // ---------- AI 背景（有快取）----------
-const cacheKey = (o, n = 0) => `${o.id}-${new Date().getFullYear()}-${n}`;
+// 網頁上顯示的畫風選項（值要和伺服器的清單一致）
+export const STYLE_OPTIONS = [
+  ['watercolor', '水彩'], ['flat', '扁平插畫'], ['pencil', '色鉛筆'], ['papercut', '剪紙'],
+  ['oil', '油畫'], ['ink', '水墨'], ['photo', '照片感'], ['random', '每次隨機'],
+];
 
-export async function aiBackground(occasion, { fresh = false, variant = 0 } = {}) {
-  const key = cacheKey(occasion, variant);
+const cacheKey = (o, style) => `${o.id}-${new Date().getFullYear()}-${style}`;
+
+export async function aiBackground(occasion, { fresh = false, style = 'watercolor' } = {}) {
+  // 同一個節日、同一種畫風的圖存在裝置上重複使用；選「每次隨機」或按「換一張圖」才重畫
+  const key = cacheKey(occasion, style);
+  if (style === 'random') fresh = true;
   if (!fresh) {
     const hit = await getImage(key);
     if (hit) return hit;
   }
   const res = await fetch('/api/image', {
     method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ occasion: occasion.id }),
+    body: JSON.stringify({ occasion: occasion.id, style }),
   });
   if (!res.ok) throw new Error('AI 畫圖暫時無法使用');
   const blob = await res.blob();

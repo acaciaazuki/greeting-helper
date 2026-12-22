@@ -52,3 +52,6 @@ nav button.on { color: var(--active); font-weight: 600; }
 #toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%) translateY(20px); background: var(--ink); color: var(--bg); padding: 8px 16px; border-radius: 999px; font-size: .88rem; opacity: 0; transition: .25s; pointer-events: none; }
 #toast.show { opacity: .92; transform: translateX(-50%); }
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--active); outline-offset: 2px; }
+
+.stylepick { display: inline-flex; align-items: center; gap: 6px; margin: 2px; font-size: .88rem; color: var(--ink); }
+.stylepick select { width: auto; margin: 0; padding: 6px 10px; border-radius: 999px; background: var(--btn, var(--oat-btn)); border: 0; }

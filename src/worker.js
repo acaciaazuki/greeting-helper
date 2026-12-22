@@ -1,5 +1,5 @@
 // Cloudflare Worker：/api/* 由這裡處理，其他路徑交給 public/ 裡的網頁檔案。
-import { OCCASIONS, RELATIONS, TONES, greetingMessages, imagePrompt, json, readBody, extractText } from './shared.js';
+import { OCCASIONS, RELATIONS, TONES, STYLES, greetingMessages, imagePrompt, json, readBody, extractText } from './shared.js';
 
 // 可以在 Cloudflare 的環境變數 TEXT_MODEL、IMAGE_MODEL 換模型，不用改程式
 const TEXT_MODEL = '@cf/qwen/qwen3.8-27b';
@@ -25,13 +25,14 @@ async function greeting(request, env) {
 
 async function image(request, env) {
   // POST {occasion} 或 GET ?occasion=…（方便直接在瀏覽器檢查）
-  const body = request.method === 'GET'
-    ? { occasion: new URL(request.url).searchParams.get('occasion') }
-    : await readBody(request);
+  const q = new URL(request.url).searchParams;
+  const body = request.method === 'GET' ? { occasion: q.get('occasion'), style: q.get('style') } : await readBody(request);
   if (!body || !OCCASIONS[body.occasion]) return json({ error: '參數不正確' }, 400);
+  // 畫風只接受清單裡的值，或 random（隨機）
+  const style = STYLES[body.style] || body.style === 'random' ? body.style : 'watercolor';
   try {
     const out = await env.AI.run(env.IMAGE_MODEL || IMAGE_MODEL, {
-      prompt: imagePrompt(body.occasion),
+      prompt: imagePrompt(body.occasion, style),
       steps: 4,
     });
     if (!out || !out.image) return json({ error: 'AI 沒有回傳圖片', got: out ? Object.keys(out) : null }, 502);
