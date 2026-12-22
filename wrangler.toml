@@ -1,8 +1,0 @@
-# Cloudflare Pages 設定：網頁在 public/，小伺服器在 functions/
-name = "greeting-helper"
-pages_build_output_dir = "public"
-compatibility_date = "2026-12-01"
-
-# 接上 Cloudflare 的 AI（免費方案每天有固定額度，用完只會當天停用，不會收費）
-[ai]
-binding = "AI"

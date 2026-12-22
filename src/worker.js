@@ -1,0 +1,55 @@
+// Cloudflare Worker：/api/* 由這裡處理，其他路徑交給 public/ 裡的網頁檔案。
+import { OCCASIONS, RELATIONS, TONES, greetingMessages, imagePrompt, json, readBody, extractText } from './shared.js';
+
+// 可以在 Cloudflare 的環境變數 TEXT_MODEL、IMAGE_MODEL 換模型，不用改程式
+const TEXT_MODEL = '@cf/qwen/qwen3.8-27b';
+const IMAGE_MODEL = '@cf/black-forest-labs/flux-1-schnell';
+
+async function greeting(request, env) {
+  const body = await readBody(request);
+  if (!body || !OCCASIONS[body.occasion] || !RELATIONS.includes(body.relation) || !TONES[body.tone]) {
+    return json({ error: '參數不正確' }, 400);
+  }
+  try {
+    const out = await env.AI.run(env.TEXT_MODEL || TEXT_MODEL, {
+      messages: greetingMessages(body.occasion, body.relation, body.tone),
+      max_tokens: 800,
+      temperature: 0.9,
+    });
+    const text = extractText(out);
+    return text ? json({ text }) : json({ error: 'AI 沒有回傳內容' }, 502);
+  } catch {
+    return json({ error: 'AI 暫時無法使用' }, 502);
+  }
+}
+
+async function image(request, env) {
+  const body = await readBody(request);
+  if (!body || !OCCASIONS[body.occasion]) return json({ error: '參數不正確' }, 400);
+  try {
+    const out = await env.AI.run(env.IMAGE_MODEL || IMAGE_MODEL, {
+      prompt: imagePrompt(body.occasion),
+      steps: 4,
+      seed: Math.floor(Math.random() * 1e9),
+    });
+    if (!out || !out.image) return json({ error: 'AI 沒有回傳圖片' }, 502);
+    const bytes = Uint8Array.from(atob(out.image), (c) => c.charCodeAt(0));
+    return new Response(bytes, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'no-store' } });
+  } catch {
+    return json({ error: 'AI 暫時無法使用' }, 502);
+  }
+}
+
+export default {
+  async fetch(request, env) {
+    const { pathname } = new URL(request.url);
+    if (pathname.startsWith('/api/')) {
+      if (pathname === '/api/health' && request.method === 'GET') return json({ ai: Boolean(env.AI) });
+      if (!env.AI) return json({ error: 'AI 未設定' }, 503);
+      if (pathname === '/api/greeting' && request.method === 'POST') return greeting(request, env);
+      if (pathname === '/api/image' && request.method === 'POST') return image(request, env);
+      return json({ error: '找不到' }, 404);
+    }
+    return env.ASSETS.fetch(request);
+  },
+};

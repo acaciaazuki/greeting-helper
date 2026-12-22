@@ -10,15 +10,15 @@
 
 ## 檔案
 - `public/`：網頁（純 HTML、CSS、JavaScript，不用編譯）
-- `functions/api/`：放在 Cloudflare 的小伺服器（greeting 寫問候語、image 畫背景、health 檢查 AI 是否接上）
-- `wrangler.toml`：Cloudflare 設定，已經接上 Workers AI（名稱 `AI`）
+- `src/worker.js`：放在 Cloudflare 的小伺服器（/api/greeting 寫問候語、/api/image 畫背景、/api/health 檢查 AI 是否接上）
+- `wrangler.jsonc`：Cloudflare Workers 設定，已經接上 Workers AI（名稱 `AI`）
 - `tests/`：節日日期測試，執行 `node tests/holidays.test.mjs`
 
-## 上線步驟（Cloudflare Pages）
-1. 在 GitHub 開一個空的專案，把這些檔案放上去。
-2. Cloudflare 後台 → Workers & Pages → 建立 → Pages → 連接 Git → 選這個專案。
-3. 框架選「None」，建置指令留空，輸出目錄填 `public`，按儲存並部署。
-4. 如果網站打開後設定頁顯示「AI 還沒連上」：到這個 Pages 專案的設定 → 繫結（Bindings）→ 新增 Workers AI，名稱填 `AI`，再重新部署一次。
+## 上線步驟（Cloudflare Workers）
+1. Cloudflare 後台 → Workers & Pages → 建立應用程式（Create application）。
+2. 選「匯入存放庫」（Import a repository），連接 GitHub，選 `greeting-helper`。
+3. 建置指令留空，部署指令用預設的 `npx wrangler deploy`，按部署。
+4. 部署完成後會得到一個 workers.dev 的網址。之後每次推到 main，Cloudflare 都會自動重新部署。
 
 Cloudflare 免費方案每天有固定的 AI 額度，用完只會當天停用，不會收費。
 
