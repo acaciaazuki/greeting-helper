@@ -38,7 +38,7 @@ const TERM_SCENE = (name) => `a calm seasonal landscape that reflects the Chines
 export function imagePrompt(id) {
   const scene = SCENES[id] || TERM_SCENE(OCCASIONS[id]);
   return `${scene}. Soft muted Morandi color palette (dusty rose, sage green, oatmeal beige, grey blue), gentle watercolor illustration, `
-    + 'airy and light mood, plenty of calm empty space in the middle, no text, no letters, no characters, no words, no watermark.';
+    + 'airy and light mood, main subject placed in the lower half, calm empty background in the upper third, no text, no letters, no characters, no words, no watermark.';
 }
 
 export function greetingMessages(id, relation, tone) {

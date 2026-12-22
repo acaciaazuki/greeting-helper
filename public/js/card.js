@@ -156,17 +156,19 @@ export async function renderCard(canvas, occasion, { background = null, subtitle
   }
   const p = paletteFor(occasion);
   // 半透明米白底，讓字在任何背景上都看得清楚
-  ctx.fillStyle = 'rgba(244, 241, 236, 0.78)';
-  roundRect(ctx, 140, 470, 800, 330, 48); ctx.fill();
+  // 有 AI 背景時字放上方，避開畫面中間的主角；內建插畫的主角在下方，字放中間
+  const top = background ? 110 : 470;
+  ctx.fillStyle = 'rgba(244, 241, 236, 0.80)';
+  roundRect(ctx, 140, top, 800, 330, 48); ctx.fill();
   ctx.fillStyle = p.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const wish = occasion.wish || occasion.name;
   let size = 132;
   ctx.font = `600 ${size}px ${FONT}`;
   while (ctx.measureText(wish).width > 700 && size > 60) { size -= 6; ctx.font = `600 ${size}px ${FONT}`; }
-  ctx.fillText(wish, W / 2, 610);
+  ctx.fillText(wish, W / 2, top + 140);
   if (subtitle) {
     ctx.fillStyle = '#8A827C'; ctx.font = `400 40px ${FONT}`;
-    ctx.fillText(subtitle, W / 2, 725);
+    ctx.fillText(subtitle, W / 2, top + 255);
   }
   return canvas;
 }
