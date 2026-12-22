@@ -24,7 +24,10 @@ async function greeting(request, env) {
 }
 
 async function image(request, env) {
-  const body = await readBody(request);
+  // POST {occasion} 或 GET ?occasion=…（方便直接在瀏覽器檢查）
+  const body = request.method === 'GET'
+    ? { occasion: new URL(request.url).searchParams.get('occasion') }
+    : await readBody(request);
   if (!body || !OCCASIONS[body.occasion]) return json({ error: '參數不正確' }, 400);
   try {
     const out = await env.AI.run(env.IMAGE_MODEL || IMAGE_MODEL, {
@@ -32,11 +35,11 @@ async function image(request, env) {
       steps: 4,
       seed: Math.floor(Math.random() * 1e9),
     });
-    if (!out || !out.image) return json({ error: 'AI 沒有回傳圖片' }, 502);
+    if (!out || !out.image) return json({ error: 'AI 沒有回傳圖片', got: out ? Object.keys(out) : null }, 502);
     const bytes = Uint8Array.from(atob(out.image), (c) => c.charCodeAt(0));
     return new Response(bytes, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'no-store' } });
-  } catch {
-    return json({ error: 'AI 暫時無法使用' }, 502);
+  } catch (e) {
+    return json({ error: 'AI 暫時無法使用', detail: String(e && e.message || e).slice(0, 300) }, 502);
   }
 }
 
@@ -47,7 +50,7 @@ export default {
       if (pathname === '/api/health' && request.method === 'GET') return json({ ai: Boolean(env.AI) });
       if (!env.AI) return json({ error: 'AI 未設定' }, 503);
       if (pathname === '/api/greeting' && request.method === 'POST') return greeting(request, env);
-      if (pathname === '/api/image' && request.method === 'POST') return image(request, env);
+      if (pathname === '/api/image' && (request.method === 'POST' || request.method === 'GET')) return image(request, env);
       return json({ error: '找不到' }, 404);
     }
     return env.ASSETS.fetch(request);
