@@ -13,47 +13,90 @@ const WEATHER = ['cold', 'rain', 'hot'];
 export const RELATIONS = ['主管', '長輩', '同事', '客戶', '朋友', '家人'];
 export const TONES = { formal: '正式、有禮貌', casual: '輕鬆、親切' };
 
-// 圖片描述：只有場景，沒有任何個人資料。每個場合準備幾種場景，每次隨機挑一種。
+// 圖片描述：只有場景，沒有任何個人資料。每個場合準備好幾種場景，每次隨機挑一種，
+// 再隨機加上當季的光線、天氣和植物。避免會引出文字的東西（月曆、報紙、招牌、春聯、書）。
+// 湯圓要寫清楚長相，不然 AI 常畫成小籠包或包子。
+const TY = 'small marble-sized smooth glossy round glutinous rice balls in pastel pink and white floating in clear sweet soup inside a small round porcelain bowl with a porcelain spoon';
+
 const SCENES = {
-  newyear: ['a quiet sunrise over soft hills', 'fireworks blooming over a calm city skyline at dusk', 'a fresh wall calendar, a cup of tea and morning light by a window', 'a mountain trail at dawn with a few birds'],
-  chuxi: ['a warm family dinner table with steaming dishes and paper lanterns', 'a cozy living room at night with red lanterns and tangerines', 'dumplings being folded on a wooden table'],
-  chunjie: ['plum blossom branches and round paper lanterns', 'a bowl of tangerines and red envelopes on a table', 'a traditional courtyard gate with spring couplets left blank', 'a lion dance head resting beside firecrackers'],
-  yuanxiao: ['a bowl of tangyuan and glowing paper lanterns at night', 'a lantern festival street with many floating lanterns', 'a child-sized rabbit lantern on a stone path'],
-  duanwu: ['bamboo leaf rice dumplings (zongzi) tied with string', 'a dragon boat race on a calm river', 'mugwort and calamus leaves hanging by a wooden door', 'colorful scented sachets on a table'],
-  qixi: ['a starry night sky with a gentle milky way', 'magpies flying across a night sky', 'two paper boats floating under the stars'],
-  zhongqiu: ['a large full moon over soft clouds', 'mooncakes and a teapot on a balcony under the full moon', 'a white rabbit looking up at the full moon in a meadow', 'pomelo, mooncakes and osmanthus flowers on a table'],
-  chongyang: ['chrysanthemum flowers on a mountain path in autumn', 'an old pavilion on a hill with autumn trees', 'a cup of chrysanthemum tea on a stone table'],
-  mother: ['a bouquet of carnations in a ceramic vase', 'a sunny kitchen with fresh flowers on the table', 'a hand-knitted scarf and a pink carnation'],
-  father: ['a cup of tea and a folded newspaper on a wooden table by a window', 'a fishing rod by a quiet lake at morning', 'a necktie and a handwritten card on a desk'],
-  teacher: ['a stack of books, a pencil and a small potted plant on a desk', 'an empty classroom filled with afternoon sunlight', 'a red apple on a teacher desk with chalk'],
-  valentine: ['a few roses and soft ribbons', 'two coffee cups side by side on a cafe table', 'a bouquet of tulips wrapped in paper'],
-  labor: ['a cup of coffee on a sunny windowsill, a relaxing day off', 'a hammock between two trees in a park', 'a bicycle parked by a riverside path'],
-  christmas: ['a small decorated pine tree with wrapped gifts and soft fairy lights', 'a snowy village street with warm windows at night', 'gingerbread cookies and hot cocoa by a fireplace', 'a wreath on a wooden door with snow'],
-  dongzhi: ['a ceramic bowl of pink and white tangyuan (sweet glutinous rice balls) in clear sweet soup by a winter window', 'hands rolling small pink and white tangyuan rice balls on a wooden board, a bowl of finished tangyuan nearby', 'a family table at dusk with several bowls of tangyuan rice balls in soup and warm lamp light', 'a single spoon lifting one round tangyuan rice ball from a bowl of sweet soup, winter scenery outside', 'a quiet snowy village at night with warm glowing windows and lanterns', 'a snowy landscape seen from a cozy room with candles flickering on the windowsill', 'a small wooden cabin in falling snow with warm candlelight and lamp glow inside', 'a bowl of tangyuan beside lit candles on a table, snow falling outside the window'],
-  cold: ['a knitted scarf, a mug of hot tea and a frosty window', 'a person in a warm coat walking on a cold misty street', 'a cat curled up on a wool blanket beside a heater', 'bare winter trees under a pale sky'],
-  rain: ['a transparent umbrella and gentle raindrops on a city street', 'raindrops on a window with blurred city lights', 'rain boots and an umbrella by a front door', 'a quiet tea house seen through rain'],
-  hot: ['a glass of iced drink with summer sunshine and leafy shadows', 'a watermelon slice and an electric fan', 'a shady tree by a blue swimming pool', 'shaved ice dessert on a cafe table'],
-};
-const NAMES_EN = {
-  newyear: "New Year's Day", chuxi: 'Lunar New Year\'s Eve', chunjie: 'Lunar New Year', yuanxiao: 'the Lantern Festival',
-  duanwu: 'the Dragon Boat Festival', qixi: 'Qixi Festival', zhongqiu: 'the Mid-Autumn Festival', chongyang: 'the Double Ninth Festival',
-  mother: "Mother's Day", father: "Father's Day", teacher: "Teachers' Day", valentine: "Valentine's Day", labor: 'Labor Day',
-  christmas: 'Christmas', dongzhi: 'the Winter Solstice festival', cold: 'a cold snap', rain: 'a rainy day', hot: 'a hot summer day',
-};
-const TERMS_EN = {
-  xiaohan: 'Minor Cold, deep winter', dahan: 'Major Cold, the coldest time of winter', lichun: 'Start of Spring', yushui: 'Rain Water, early spring drizzle',
-  jingzhe: 'Awakening of Insects, spring thunder', chunfen: 'Spring Equinox', qingming: 'Clear and Bright, fresh green spring', guyu: 'Grain Rain, late spring',
-  lixia: 'Start of Summer', xiaoman: 'Grain Buds, early summer fields', mangzhong: 'Grain in Ear, rice planting season', xiazhi: 'Summer Solstice',
-  xiaoshu: 'Minor Heat, midsummer', dashu: 'Major Heat, hottest summer days', liqiu: 'Start of Autumn', chushu: 'End of Heat, late summer',
-  bailu: 'White Dew, early autumn morning dew', qiufen: 'Autumn Equinox', hanlu: 'Cold Dew, mid autumn', shuangjiang: 'Frost Descent, late autumn',
-  lidong: 'Start of Winter', xiaoxue: 'Minor Snow, early winter', daxue: 'Major Snow, snowy winter',
+  newyear: ['a quiet sunrise over misty hills', 'soft fireworks blooming over a calm city skyline at dusk', 'a cup of tea and fresh flowers by a sunny window on a winter morning', 'a mountain trail at dawn with a few birds flying'],
+  chuxi: ['a warm family dinner table with many steaming home dishes and red paper lanterns', 'a cozy living room at night with red lanterns and a bowl of tangerines', 'a round table with a whole steamed fish and dishes under warm lantern light'],
+  chunjie: ['plum blossom branches and round red paper lanterns', 'a bowl of glossy tangerines next to pussy willow branches in a vase', 'a traditional courtyard gate with red lanterns and plum blossoms', 'a lion dance costume head resting beside a pot of orchids'],
+  yuanxiao: [`${TY}, with glowing paper lanterns behind`, 'a lantern festival night street with many floating round lanterns', 'a rabbit-shaped paper lantern glowing on a stone path at night', 'sky lanterns rising over a quiet mountain town at night'],
+  duanwu: ['pyramid-shaped zongzi rice dumplings wrapped in green bamboo leaves and tied with string', 'a dragon boat race on a calm river with paddlers', 'bundles of mugwort and calamus leaves hanging by a wooden door', 'colorful embroidered scented sachets hanging from a branch'],
+  qixi: ['a starry night sky with a gentle milky way over a quiet field', 'magpies flying across a night sky full of stars', 'two paper boats floating on a pond under the stars'],
+  zhongqiu: ['a large glowing full moon over soft clouds', 'round mooncakes and a teapot on a balcony under the full moon', 'a white rabbit looking up at the full moon in a meadow', 'pomelos, mooncakes and osmanthus flowers on a table under moonlight'],
+  chongyang: ['yellow chrysanthemum flowers on a mountain path in autumn', 'an old pavilion on a hilltop surrounded by autumn trees', 'a cup of chrysanthemum tea on a stone table with autumn leaves'],
+  mother: ['a bouquet of pink carnations in a ceramic vase', 'a sunny kitchen with fresh carnations on the table', 'a hand-knitted scarf beside a single pink carnation'],
+  father: ['a cup of tea on a wooden table by a sunny window', 'a fishing rod by a quiet lake in the morning', 'a necktie and a small gift box on a desk'],
+  teacher: ['a desk with a small potted plant and a pencil cup in afternoon light', 'an empty classroom filled with warm afternoon sunlight', 'a red apple and a piece of chalk on a wooden desk'],
+  valentine: ['a few red roses tied with soft ribbons', 'two coffee cups side by side on a cafe table', 'a bouquet of tulips wrapped in kraft paper'],
+  labor: ['a cup of coffee on a sunny windowsill on a relaxing day off', 'a hammock between two trees in a green park', 'a bicycle parked by a riverside path'],
+  christmas: ['a small decorated pine tree with wrapped gifts and soft fairy lights', 'a snowy village street at night with warm glowing windows', 'gingerbread cookies and a mug of hot cocoa by a fireplace', 'a pine wreath on a wooden door with falling snow'],
+  dongzhi: [
+    `${TY}, by a frosty winter window`,
+    `hands gently rolling small pink and white glutinous rice balls on a wooden board, with ${TY}`,
+    `a family table at dusk with several small bowls of round pink and white glutinous rice balls in clear soup, warm lamp light`,
+    'a quiet snowy village at night with warm glowing windows and paper lanterns',
+    'a snowy landscape seen from a cozy room, candles flickering on the windowsill',
+    'a small wooden cabin in falling snow with warm candlelight glowing inside',
+    'snow-covered pine trees at blue hour with a warm lit window in the distance',
+  ],
+  cold: ['a knitted scarf and a mug of hot tea beside a frosty window', 'a person in a thick warm coat walking down a misty cold street', 'a cat curled up on a wool blanket beside a heater', 'bare winter trees under a pale grey sky with cold mist', 'steam rising from a cup of ginger tea on a cold morning', 'warm mittens and a beanie hanging on a coat rack'],
+  rain: ['a transparent umbrella and gentle raindrops on a city street', 'raindrops on a window with soft blurred city lights behind', 'rain boots and an umbrella by a front door', 'a quiet tea house seen through gentle rain', 'a lotus pond with rain ripples', 'a cat watching rain from a windowsill'],
+  hot: ['a glass of iced drink with summer sunshine and leafy shadows', 'a watermelon slice and an electric fan', 'a shady tree beside a blue swimming pool', 'a bowl of shaved ice dessert with fruit on a cafe table', 'sunflowers under a bright blue sky', 'a wind chime and a paper fan on a porch in summer'],
 };
 
-const TERM_SCENES = (id) => [
-  `a calm seasonal landscape during ${TERMS_EN[id] || 'the changing season'}, plants and sky`,
-  `seasonal fruits and flowers on a table for ${TERMS_EN[id] || 'the changing season'}`,
-  `a countryside field and farmhouse during ${TERMS_EN[id] || 'the changing season'}`,
-];
+// 二十四節氣：每個節氣都有自己的景物
+const TERM_SCENES = {
+  xiaohan: ['plum blossoms opening on bare branches in cold air', 'frost on dry grass at dawn', 'a steaming pot of soup on a stove on a cold evening'],
+  dahan: ['a frozen pond with snow-covered reeds', 'red plum blossoms against snow', 'a warm fireplace with logs and a kettle on the coldest night'],
+  lichun: ['the first green buds on willow branches', 'spring sprouts pushing through thawing soil', 'a field of yellow rapeseed flowers starting to bloom'],
+  yushui: ['soft spring drizzle over young green fields', 'raindrops on new leaves and budding branches', 'a misty river with fresh green banks in light rain'],
+  jingzhe: ['peach blossoms in bloom with a distant spring thunder cloud', 'insects and earthworms waking in fresh soil among sprouts', 'a farmer plowing a wet spring field'],
+  chunfen: ['cherry blossoms in full bloom with swallows flying', 'a balanced landscape of half sunlit and half shaded spring hills', 'children flying kites over a green meadow'],
+  qingming: ['fresh green tea fields on rolling hills in light mist', 'willow branches swaying over a calm river in spring', 'a path through tender green grass with wildflowers'],
+  guyu: ['tea leaves being picked on a misty hillside', 'peonies in full bloom after rain', 'young rice seedlings in a flooded paddy under soft rain'],
+  lixia: ['lush green trees with the first summer sunshine', 'young lotus leaves on a pond', 'a basket of fresh early summer fruits'],
+  xiaoman: ['wheat fields turning plump and golden green', 'a stream full of water flowing through summer fields', 'mulberry leaves and silkworms on a tray'],
+  mangzhong: ['farmers planting rice seedlings in a flooded paddy', 'golden wheat being harvested under a summer sky', 'fireflies over a summer field at dusk'],
+  xiazhi: ['blooming lotus flowers on a large pond under bright sun', 'a long sunny summer afternoon with tall green trees', 'cicadas on a tree trunk in summer light'],
+  xiaoshu: ['lotus pond with dragonflies in hot summer air', 'a shady bamboo grove on a hot day', 'a bowl of chilled fruit on a wooden porch'],
+  dashu: ['a straw hat and a glass of cold tea under strong sunlight', 'heat haze over green rice fields', 'watermelons cooling in a stream'],
+  liqiu: ['the first falling leaf on a late summer path', 'a wutong tree with a few yellowing leaves', 'a blue sky with high thin clouds over fields'],
+  chushu: ['golden rice fields under clear late summer skies', 'a gentle breeze over a field of tall grass at sunset', 'ripe grapes hanging on a vine'],
+  bailu: ['dew drops on grass and spider webs at dawn', 'early autumn morning mist over a lake', 'white reeds by a river in soft morning light'],
+  qiufen: ['a harvest field with sheaves of rice', 'maple leaves half red and half green', 'persimmons ripening on a tree'],
+  hanlu: ['chrysanthemums blooming in cool autumn air', 'cold dew on red autumn leaves', 'wild geese flying south over autumn hills'],
+  shuangjiang: ['frost on fallen maple leaves', 'persimmons drying on a string in autumn sun', 'a misty mountain forest in red and gold'],
+  lidong: ['the last autumn leaves falling with a cold breeze', 'a warm pot of soup on a table at the start of winter', 'radishes and cabbages harvested in a winter garden'],
+  xiaoxue: ['the first light snowfall on a quiet street', 'snowflakes on red berries', 'a teapot steaming by a window with light snow outside'],
+  daxue: ['heavy snow covering pine trees and rooftops', 'a snowy mountain village under soft grey light', 'footprints in deep snow along a quiet path'],
+};
+
+// 季節的光線、天氣和植物，隨機挑一兩個加在描述裡
+const SEASON_MOODS = {
+  spring: ['soft morning light', 'gentle breeze', 'fresh green leaves', 'blossom petals drifting', 'light spring mist'],
+  summer: ['bright warm sunlight', 'dappled leaf shadows', 'clear blue sky', 'lush greenery', 'warm golden evening light'],
+  autumn: ['golden afternoon light', 'crisp clear air', 'falling leaves', 'soft amber tones', 'thin high clouds'],
+  winter: ['cool soft daylight', 'crisp winter air', 'gentle falling snow', 'frosty window light', 'warm indoor glow against the cold'],
+};
+const SEASON_OF = {
+  newyear: 'winter', chuxi: 'winter', chunjie: 'spring', yuanxiao: 'spring', duanwu: 'summer', qixi: 'summer',
+  zhongqiu: 'autumn', chongyang: 'autumn', mother: 'spring', father: 'summer', teacher: 'autumn', valentine: 'winter',
+  labor: 'spring', christmas: 'winter', dongzhi: 'winter', cold: 'winter', rain: 'spring', hot: 'summer',
+  xiaohan: 'winter', dahan: 'winter', lichun: 'spring', yushui: 'spring', jingzhe: 'spring', chunfen: 'spring', qingming: 'spring', guyu: 'spring',
+  lixia: 'summer', xiaoman: 'summer', mangzhong: 'summer', xiazhi: 'summer', xiaoshu: 'summer', dashu: 'summer',
+  liqiu: 'autumn', chushu: 'autumn', bailu: 'autumn', qiufen: 'autumn', hanlu: 'autumn', shuangjiang: 'autumn',
+  lidong: 'winter', xiaoxue: 'winter', daxue: 'winter',
+};
+
+const NAMES_EN = {
+  newyear: "New Year's Day", chuxi: "Lunar New Year's Eve", chunjie: 'Lunar New Year', yuanxiao: 'the Lantern Festival',
+  duanwu: 'the Dragon Boat Festival', qixi: 'Qixi Festival', zhongqiu: 'the Mid-Autumn Festival', chongyang: 'the Double Ninth Festival',
+  mother: "Mother's Day", father: "Father's Day", teacher: "Teachers' Day", valentine: "Valentine's Day", labor: 'Labor Day',
+  christmas: 'Christmas', dongzhi: 'the Winter Solstice', cold: 'a cold snap', rain: 'a rainy day', hot: 'a hot summer day',
+};
 
 // 畫風：使用者在網頁上選，伺服器只接受這份清單裡的值
 // own: true 表示這種畫風有自己的配色（例如霓虹），不套莫蘭迪色
@@ -104,13 +147,16 @@ export const STYLES = {
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
 export function imagePrompt(id, style = 'watercolor') {
-  const scene = pick(SCENES[id] || TERM_SCENES(id));
+  const scene = pick(SCENES[id] || TERM_SCENES[id] || ['a calm seasonal landscape']);
+  const moods = SEASON_MOODS[SEASON_OF[id]] || [];
+  const mood = moods.length ? `, ${pick(moods)}` : '';
   const st = STYLES[style] || pick(Object.values(STYLES));
-  const what = NAMES_EN[id] ? `Greeting card background for ${NAMES_EN[id]}: ` : 'Greeting card background: ';
+  const what = NAMES_EN[id] ? `Illustration for ${NAMES_EN[id]}: ` : 'Seasonal illustration: ';
   const palette = st.own ? '' : 'Soft muted Morandi color palette (dusty rose, sage green, oatmeal beige, grey blue), ';
-  return `${what}${scene}. ${palette}${st.p}, `
+  // 文字限制寫成正面描述（畫圖 AI 比較聽得懂），再加一道「沒有文字」
+  return `${what}${scene}${mood}. ${palette}${st.p}, `
     + 'main subject placed in the lower half, calm empty background in the upper third, '
-    + 'no text, no letters, no characters, no words, no typography, no logos, no watermark.';
+    + 'purely visual wordless image, all surfaces plain and unmarked, no text, no letters, no writing, no signs, no watermark.';
 }
 
 export function greetingMessages(id, relation, tone) {

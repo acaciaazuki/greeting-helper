@@ -23,23 +23,61 @@ async function greeting(request, env) {
   }
 }
 
+const CHECK_MODEL = '@cf/mistralai/mistral-small-3.1-24b-instruct';
+
+// 請看得懂圖的 AI 檢查：圖上有沒有字？湯圓類節日有沒有畫成包子、小籠包？
+// 回傳 'ok' / 'text' / 'buns'；檢查本身失敗時回傳 null（就不擋）
+async function checkImage(env, b64, id) {
+  const askBuns = id === 'dongzhi' || id === 'yuanxiao';
+  const question = 'Look at this image carefully. Reply with exactly one word. '
+    + 'Reply TEXT if there is any visible text, letters, numbers, Chinese or Japanese characters, signs, logos or writing anywhere in the image, even small or blurry. '
+    + (askBuns ? 'Otherwise reply BUNS if it shows steamed buns, xiaolongbao, dumplings or bamboo steamers. ' : '')
+    + 'Otherwise reply OK.';
+  try {
+    const out = await env.AI.run(env.CHECK_MODEL || CHECK_MODEL, {
+      messages: [{ role: 'user', content: [
+        { type: 'text', text: question },
+        { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${b64}` } },
+      ] }],
+      max_tokens: 10,
+      temperature: 0,
+    });
+    const t = String((out && (out.response || (out.choices && out.choices[0] && out.choices[0].message && out.choices[0].message.content))) || '').toUpperCase();
+    if (t.includes('TEXT')) return 'text';
+    if (t.includes('BUNS')) return 'buns';
+    if (t.includes('OK')) return 'ok';
+    return null;
+  } catch (e) {
+    return null;
+  }
+}
+
 async function image(request, env) {
-  // POST {occasion} 或 GET ?occasion=…（方便直接在瀏覽器檢查）
+  // POST {occasion, style} 或 GET ?occasion=…&style=…（方便直接在瀏覽器檢查；加 &debug=1 只看檢查結果）
   const q = new URL(request.url).searchParams;
   const body = request.method === 'GET' ? { occasion: q.get('occasion'), style: q.get('style') } : await readBody(request);
   if (!body || !OCCASIONS[body.occasion]) return json({ error: '參數不正確' }, 400);
   // 畫風只接受清單裡的值，或 random（隨機）
   const style = STYLES[body.style] || body.style === 'random' ? body.style : 'watercolor';
+  const debug = request.method === 'GET' && q.get('debug') === '1';
+  const log = [];
+  let last = null;
   try {
-    const out = await env.AI.run(env.IMAGE_MODEL || IMAGE_MODEL, {
-      prompt: imagePrompt(body.occasion, style),
-      steps: 4,
-    });
-    if (!out || !out.image) return json({ error: 'AI 沒有回傳圖片', got: out ? Object.keys(out) : null }, 502);
-    const bytes = Uint8Array.from(atob(out.image), (c) => c.charCodeAt(0));
-    return new Response(bytes, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'no-store' } });
+    // 最多畫 3 次：檢查到有字或畫錯東西就重畫
+    for (let i = 0; i < 3; i++) {
+      const out = await env.AI.run(env.IMAGE_MODEL || IMAGE_MODEL, { prompt: imagePrompt(body.occasion, style), steps: 4 });
+      if (!out || !out.image) { log.push('no-image'); continue; }
+      last = out.image;
+      const verdict = await checkImage(env, out.image, body.occasion);
+      log.push(verdict || 'unchecked');
+      if (verdict === 'ok' || verdict === null) break;
+    }
+    if (debug) return json({ attempts: log });
+    if (!last) return json({ error: 'AI 沒有回傳圖片', attempts: log }, 502);
+    const bytes = Uint8Array.from(atob(last), (c) => c.charCodeAt(0));
+    return new Response(bytes, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'no-store', 'x-check': log.join(',') } });
   } catch (e) {
-    return json({ error: 'AI 暫時無法使用', detail: String(e && e.message || e).slice(0, 300) }, 502);
+    return json({ error: 'AI 暫時無法使用', detail: String(e && e.message || e).slice(0, 300), attempts: log }, 502);
   }
 }
 
