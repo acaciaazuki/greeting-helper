@@ -1,0 +1,9 @@
+{
+  "name": "問候小幫手",
+  "short_name": "問候小幫手",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F4F1EC",
+  "theme_color": "#F4F1EC",
+  "lang": "zh-Hant-TW"
+}

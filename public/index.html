@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F4F1EC">
+  <title>問候小幫手</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="manifest" href="manifest.webmanifest">
+</head>
+<body>
+  <header>
+    <div>
+      <h1>問候小幫手</h1>
+      <p id="date"></p>
+    </div>
+    <span class="lock" title="聯絡人和紀錄只存在這台裝置">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+      資料只在這台裝置
+    </span>
+  </header>
+  <main id="view" aria-live="polite"></main>
+  <nav>
+    <button data-view="today">今天</button>
+    <button data-view="contacts">聯絡人</button>
+    <button data-view="sent">傳過的</button>
+    <button data-view="settings">設定</button>
+  </nav>
+  <div id="toast" role="status"></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

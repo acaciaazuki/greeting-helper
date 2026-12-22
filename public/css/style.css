@@ -1,0 +1,54 @@
+/* 莫蘭迪色系：柔和、不沉重 */
+:root {
+  --bg: #F4F1EC; --ink: #4A4542; --muted: #8A827C;
+  --rose: #E6D5D0; --rose-btn: #D4BDB6;
+  --sage: #D9DFD3; --sage-btn: #C3CCBC;
+  --oat: #EAE3D8; --oat-btn: #DCD2C4;
+  --blue-btn: #D6DCE2; --active: #6E7D69;
+  --radius: 22px;
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); line-height: 1.6; padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+header { display: flex; justify-content: space-between; align-items: center; padding: 20px 18px 6px; max-width: 560px; margin: 0 auto; }
+h1 { font-size: 1.35rem; margin: 0; font-weight: 600; letter-spacing: .04em; }
+#date { margin: 0; color: var(--muted); font-size: .9rem; }
+.lock { display: inline-flex; align-items: center; gap: 4px; font-size: .78rem; color: var(--muted); background: #EBE6DF; padding: 4px 10px; border-radius: 999px; }
+main { max-width: 560px; margin: 0 auto; padding: 8px 14px; }
+.card { border-radius: var(--radius); padding: 16px 18px; margin: 12px 0; }
+.card.rose { background: var(--rose); --btn: var(--rose-btn); }
+.card.sage { background: var(--sage); --btn: var(--sage-btn); }
+.card.oat { background: var(--oat); --btn: var(--oat-btn); }
+.card.plain { background: #FBF9F6; --btn: var(--oat); border: 1px solid #ECE6DE; }
+.card h2 { font-size: 1.05rem; margin: 0 0 8px; font-weight: 600; }
+.card h2 small { font-weight: 400; color: var(--muted); font-size: .85rem; }
+.card h3 { font-size: .98rem; margin: 10px 0 4px; font-weight: 600; display: flex; gap: 8px; align-items: center; }
+.tag { font-size: .75rem; font-weight: 400; background: rgba(255,255,255,.5); border-radius: 999px; padding: 1px 9px; color: var(--muted); }
+.muted { color: var(--muted); } .small { font-size: .82rem; }
+ul { list-style: none; padding: 0; margin: 0; }
+.person, .soon li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid rgba(74,69,66,.08); }
+.person:first-child, .soon li:first-child { border-top: 0; }
+.who small, .soon small { color: var(--muted); }
+.pill { font: inherit; font-size: .88rem; border: 0; border-radius: 999px; padding: 7px 15px; background: var(--btn, var(--oat-btn)); color: var(--ink); cursor: pointer; margin: 2px; display: inline-block; }
+.pill:hover { filter: brightness(.97); }
+.pill.blue { background: var(--blue-btn); }
+.pill.dark { background: var(--active); color: #F4F1EC; }
+.pill.ghost { background: transparent; box-shadow: inset 0 0 0 1px rgba(74,69,66,.2); }
+.link { font: inherit; font-size: .85rem; background: none; border: 0; color: var(--active); padding: 8px 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.link:empty { display: none; }
+.actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.cardimg { width: 100%; height: auto; border-radius: 16px; display: block; background: #EFE9E1; }
+textarea, input, select { font: inherit; color: var(--ink); width: 100%; border: 1px solid rgba(74,69,66,.15); border-radius: 14px; padding: 10px 12px; background: rgba(255,255,255,.6); margin-top: 8px; }
+label { display: block; margin: 8px 0; font-size: .9rem; color: var(--muted); }
+label.inline { display: inline-flex; align-items: center; gap: 6px; margin: 4px 14px 4px 0; color: var(--ink); }
+label.inline input { width: auto; margin: 0; accent-color: var(--active); }
+fieldset { border: 0; padding: 0; margin: 10px 0; }
+legend { font-size: .9rem; color: var(--muted); padding: 0; }
+.sent li { padding: 10px 0; border-top: 1px solid #ECE6DE; } .sent li:first-child { border-top: 0; }
+.sent p { margin: 4px 0 0; font-size: .92rem; }
+nav { position: fixed; bottom: 0; left: 0; right: 0; display: flex; justify-content: center; background: rgba(244,241,236,.94); backdrop-filter: blur(8px); border-top: 1px solid #E6E0D8; padding: 6px 0 calc(6px + env(safe-area-inset-bottom)); }
+nav button { font: inherit; flex: 1; max-width: 140px; background: none; border: 0; padding: 10px 0; color: var(--muted); font-size: .92rem; cursor: pointer; }
+nav button.on { color: var(--active); font-weight: 600; }
+#toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%) translateY(20px); background: var(--ink); color: var(--bg); padding: 8px 16px; border-radius: 999px; font-size: .88rem; opacity: 0; transition: .25s; pointer-events: none; }
+#toast.show { opacity: .92; transform: translateX(-50%); }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--active); outline-offset: 2px; }

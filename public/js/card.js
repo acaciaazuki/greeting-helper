@@ -1,0 +1,176 @@
+// 問候卡圖片：背景（AI 畫的或內建插畫）＋網頁自己疊上中文字。
+// AI 畫的中文常會錯字，所以字一律由這裡畫上去。
+import { getImage, putImage } from './store.js';
+
+export const W = 1080;
+export const H = 1350;
+
+const PALETTES = {
+  holiday: { bg1: '#EFE3DE', bg2: '#E3CFC8', ink: '#4A4542', a: '#C9A9A0', b: '#D9C3BA', c: '#B9988E' },
+  term: { bg1: '#EEF0E8', bg2: '#DDE3D5', ink: '#4A4542', a: '#A9B59E', b: '#C3CCBC', c: '#8E9D84' },
+  cold: { bg1: '#E9EDF0', bg2: '#D6DCE2', ink: '#4A4542', a: '#AEB9C3', b: '#C8D0D8', c: '#93A1AE' },
+  rain: { bg1: '#E6EAEA', bg2: '#CFD8D8', ink: '#4A4542', a: '#9FB0B0', b: '#BCC8C7', c: '#86999A' },
+  hot: { bg1: '#F3ECDF', bg2: '#EAD9BF', ink: '#4A4542', a: '#D6B98F', b: '#E2CCA8', c: '#C4A274' },
+};
+
+function paletteFor(o) {
+  if (o.kind === 'weather') return PALETTES[o.id];
+  if (o.kind === 'term' && o.id !== 'dongzhi') return PALETTES.term;
+  return PALETTES.holiday;
+}
+
+// ---------- 內建插畫（沒有 AI 或 AI 失敗時用）----------
+function circle(ctx, x, y, r, fill) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = fill; ctx.fill(); }
+
+const MOTIFS = {
+  tangyuan(ctx, p) {
+    ctx.fillStyle = p.c; ctx.beginPath();
+    ctx.ellipse(540, 930, 300, 70, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(240, 930); ctx.quadraticCurveTo(540, 1260, 840, 930); ctx.fill();
+    ctx.fillStyle = p.b; ctx.beginPath(); ctx.ellipse(540, 930, 270, 55, 0, 0, Math.PI * 2); ctx.fill();
+    [[440, 915, 52, '#F7F2EE'], [560, 900, 56, '#EBCFC9'], [660, 925, 48, '#F7F2EE'], [510, 950, 44, '#E7DCCB']]
+      .forEach(([x, y, r, f]) => circle(ctx, x, y, r, f));
+  },
+  lantern(ctx, p) {
+    [[300, 260, 1], [780, 330, 0.8]].forEach(([x, y, s]) => {
+      ctx.strokeStyle = p.c; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, y - 110 * s); ctx.stroke();
+      ctx.fillStyle = p.a; ctx.beginPath(); ctx.ellipse(x, y, 120 * s, 100 * s, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = p.c; ctx.fillRect(x - 50 * s, y - 112 * s, 100 * s, 18 * s); ctx.fillRect(x - 50 * s, y + 94 * s, 100 * s, 18 * s);
+      ctx.strokeStyle = p.b; ctx.lineWidth = 3;
+      for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.ellipse(x, y, Math.abs(i) * 24 * s + 1, 100 * s, 0, 0, Math.PI * 2); ctx.stroke(); }
+    });
+  },
+  moon(ctx, p) {
+    circle(ctx, 720, 330, 170, '#F6EFE2');
+    circle(ctx, 720, 330, 150, '#EFE4CF');
+    ctx.fillStyle = p.b;
+    [[260, 470, 140], [380, 450, 110], [880, 560, 120]].forEach(([x, y, r]) => { ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.35, 0, 0, Math.PI * 2); ctx.fill(); });
+  },
+  zongzi(ctx, p) {
+    [[420, 980, 1], [650, 1010, 0.8]].forEach(([x, y, s]) => {
+      ctx.fillStyle = p.a; ctx.beginPath(); ctx.moveTo(x, y - 150 * s); ctx.lineTo(x - 140 * s, y + 90 * s); ctx.lineTo(x + 140 * s, y + 90 * s); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = p.c; ctx.lineWidth = 8 * s; ctx.beginPath(); ctx.moveTo(x - 90 * s, y); ctx.lineTo(x + 90 * s, y); ctx.stroke();
+    });
+  },
+  tree(ctx, p) {
+    ctx.fillStyle = p.a;
+    for (let i = 0; i < 3; i++) { const y = 700 + i * 130; ctx.beginPath(); ctx.moveTo(540, y - 170); ctx.lineTo(540 - 130 - i * 50, y + 60); ctx.lineTo(540 + 130 + i * 50, y + 60); ctx.closePath(); ctx.fill(); }
+    ctx.fillStyle = p.c; ctx.fillRect(515, 1020, 50, 80);
+    [[480, 760], [600, 860], [500, 950], [620, 1000], [440, 1010]].forEach(([x, y]) => circle(ctx, x, y, 14, '#F4F1EC'));
+  },
+  snow(ctx, p) {
+    ctx.strokeStyle = p.c; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    [[220, 260, 50], [820, 220, 64], [700, 980, 44], [300, 1050, 58], [900, 760, 36]].forEach(([x, y, r]) => {
+      for (let k = 0; k < 6; k++) { const t = (k * Math.PI) / 3; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(t) * r, y + Math.sin(t) * r); ctx.stroke(); }
+    });
+  },
+  rain(ctx, p) {
+    ctx.fillStyle = p.a; ctx.beginPath(); ctx.arc(540, 950, 230, Math.PI, 0); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = p.c; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(540, 950); ctx.lineTo(540, 1160); ctx.arc(510, 1160, 30, 0, Math.PI); ctx.stroke();
+    ctx.fillStyle = p.b;
+    for (let i = 0; i < 18; i++) { const x = 120 + (i * 157) % 860, y = 180 + (i * 211) % 560; ctx.beginPath(); ctx.ellipse(x, y, 7, 22, 0.2, 0, Math.PI * 2); ctx.fill(); }
+  },
+  sun(ctx, p) {
+    circle(ctx, 760, 300, 150, p.a);
+    ctx.strokeStyle = p.b; ctx.lineWidth = 10; ctx.lineCap = 'round';
+    for (let k = 0; k < 12; k++) { const t = (k * Math.PI) / 6; ctx.beginPath(); ctx.moveTo(760 + Math.cos(t) * 190, 300 + Math.sin(t) * 190); ctx.lineTo(760 + Math.cos(t) * 240, 300 + Math.sin(t) * 240); ctx.stroke(); }
+  },
+  leaves(ctx, p) {
+    ctx.strokeStyle = p.c; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(140, 1250); ctx.quadraticCurveTo(420, 900, 860, 820); ctx.stroke();
+    [[260, 1080, -0.6], [380, 980, 0.5], [520, 920, -0.4], [650, 870, 0.6], [780, 840, -0.2]].forEach(([x, y, r], i) => {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(r); ctx.fillStyle = i % 2 ? p.a : p.b;
+      ctx.beginPath(); ctx.ellipse(0, -40, 26, 52, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    });
+  },
+  flowers(ctx, p) {
+    [[300, 1000, 70], [540, 1080, 90], [790, 990, 64]].forEach(([x, y, r]) => {
+      for (let k = 0; k < 5; k++) { const t = (k * 2 * Math.PI) / 5; circle(ctx, x + Math.cos(t) * r * 0.7, y + Math.sin(t) * r * 0.7, r * 0.55, p.a); }
+      circle(ctx, x, y, r * 0.4, '#F4F1EC');
+    });
+  },
+};
+
+const MOTIF_OF = {
+  dongzhi: 'tangyuan', yuanxiao: 'tangyuan', chunjie: 'lantern', chuxi: 'lantern', newyear: 'lantern',
+  zhongqiu: 'moon', duanwu: 'zongzi', christmas: 'tree', cold: 'snow', rain: 'rain', hot: 'sun',
+  mother: 'flowers', father: 'flowers', teacher: 'flowers', valentine: 'flowers', chongyang: 'flowers', qixi: 'moon',
+};
+
+export function paintPlaceholder(ctx, occasion) {
+  const p = paletteFor(occasion);
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, p.bg1); g.addColorStop(1, p.bg2);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  (MOTIFS[MOTIF_OF[occasion.id] || 'leaves'])(ctx, p);
+}
+
+// ---------- AI 背景（有快取）----------
+const cacheKey = (o, n = 0) => `${o.id}-${new Date().getFullYear()}-${n}`;
+
+export async function aiBackground(occasion, { fresh = false, variant = 0 } = {}) {
+  const key = cacheKey(occasion, variant);
+  if (!fresh) {
+    const hit = await getImage(key);
+    if (hit) return hit;
+  }
+  const res = await fetch('/api/image', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ occasion: occasion.id }),
+  });
+  if (!res.ok) throw new Error('AI 畫圖暫時無法使用');
+  const blob = await res.blob();
+  await putImage(key, blob);
+  return blob;
+}
+
+function loadImg(blob) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = URL.createObjectURL(blob);
+  });
+}
+
+function drawCover(ctx, img) {
+  const s = Math.max(W / img.width, H / img.height);
+  const w = img.width * s, h = img.height * s;
+  ctx.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+
+const FONT = '"Noto Serif TC", "Songti TC", "PMingLiU", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", serif';
+
+// 畫出整張卡：背景＋大字祝福＋小字日期
+export async function renderCard(canvas, occasion, { background = null, subtitle = '' } = {}) {
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (background) {
+    try { drawCover(ctx, await loadImg(background)); } catch { paintPlaceholder(ctx, occasion); }
+  } else {
+    paintPlaceholder(ctx, occasion);
+  }
+  const p = paletteFor(occasion);
+  // 半透明米白底，讓字在任何背景上都看得清楚
+  ctx.fillStyle = 'rgba(244, 241, 236, 0.78)';
+  roundRect(ctx, 140, 470, 800, 330, 48); ctx.fill();
+  ctx.fillStyle = p.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const wish = occasion.wish || occasion.name;
+  let size = 132;
+  ctx.font = `600 ${size}px ${FONT}`;
+  while (ctx.measureText(wish).width > 700 && size > 60) { size -= 6; ctx.font = `600 ${size}px ${FONT}`; }
+  ctx.fillText(wish, W / 2, 610);
+  if (subtitle) {
+    ctx.fillStyle = '#8A827C'; ctx.font = `400 40px ${FONT}`;
+    ctx.fillText(subtitle, W / 2, 725);
+  }
+  return canvas;
+}
+
+export function canvasBlob(canvas) {
+  return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+}
