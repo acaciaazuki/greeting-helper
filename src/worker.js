@@ -13,7 +13,7 @@ async function greeting(request, env) {
   try {
     const out = await env.AI.run(env.TEXT_MODEL || TEXT_MODEL, {
       messages: greetingMessages(body.occasion, body.relation, body.tone),
-      max_tokens: 800,
+      max_tokens: 1500,
       temperature: 0.9,
     });
     const text = extractText(out);

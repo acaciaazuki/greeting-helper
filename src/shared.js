@@ -67,6 +67,11 @@ export function extractText(out) {
   if (typeof out === 'string') t = out;
   else if (out && typeof out.response === 'string') t = out.response;
   else if (out && out.choices && out.choices[0]) t = (out.choices[0].message && out.choices[0].message.content) || out.choices[0].text || '';
-  t = t.replace(/<think>[\s\S]*?<\/think>/g, '').replace(/^[\s「『"]+|[\s」』"]+$/g, '').trim();
-  return t.slice(0, 200);
+  t = t.replace(/<think>[\s\S]*?<\/think>/g, '').replace(/^[\s「『"]+|[\s」』"]+$/g, '').trim().slice(0, 200);
+  // 模型偶爾會寫到一半被截斷：只留到最後一個完整句子
+  if (t && !/[。！？!?～~]$/.test(t)) {
+    const cut = Math.max(...['。', '！', '？', '!', '?'].map((m) => t.lastIndexOf(m)));
+    t = cut > 0 ? t.slice(0, cut + 1) : '';
+  }
+  return t;
 }
