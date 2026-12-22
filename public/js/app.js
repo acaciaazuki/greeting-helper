@@ -1,4 +1,4 @@
-import { todayStr, occasionsOn, upcoming, addDays, weekday, hasLunarData } from './holidays.js';
+import { todayStr, occasionsOn, upcoming, addDays, weekday, hasLunarData, occasionsOfYear } from './holidays.js';
 import { load, save, uid, exportBackup, importBackup, clearImages } from './store.js';
 import { RELATIONS, TONES, WEATHER_OCCASIONS, composeTemplate, fullGreeting, aiGreeting } from './greetings.js';
 import { cityWeather, normalizeCity } from './weather.js';
@@ -88,10 +88,40 @@ function renderToday() {
   const up = el('section', { class: 'card plain' }, el('h2', {}, '快到了'));
   up.append(el('ul', { class: 'soon' }, soon.map((o) => el('li', {},
     el('span', {}, el('b', {}, o.name), el('small', {}, ' ' + fmtDate(o.date))),
-    el('button', { class: 'pill blue', onclick: () => download(icsFor([o]), `${o.name}.ics`) }, '加入行事曆')))));
+    el('span', {},
+      el('button', { class: 'pill', onclick: () => openCard(null, o) }, '做卡片'),
+      el('button', { class: 'pill blue', onclick: () => download(icsFor([o]), `${o.name}.ics`) }, '加入行事曆'))))));
   up.append(el('button', { class: 'link', onclick: exportYear }, '把未來一年的大節日都加入行事曆'));
   if (!hasLunarData(Number(today.slice(0, 4)) + 1)) up.append(el('p', { class: 'muted' }, '明年的農曆節日資料還沒更新。'));
   view.append(up);
+  view.append(datePicker());
+}
+
+// ---------- 選日期做卡片：不用等到當天 ----------
+let pickedDate = null;
+function occasionsNear(dateStr, days = 7) {
+  const y = Number(dateStr.slice(0, 4));
+  const from = addDays(dateStr, -days), to = addDays(dateStr, days);
+  return [...occasionsOfYear(y - 1), ...occasionsOfYear(y), ...occasionsOfYear(y + 1)]
+    .filter((o) => o.date >= from && o.date <= to)
+    .sort((a, b) => Math.abs(Date.parse(a.date) - Date.parse(dateStr)) - Math.abs(Date.parse(b.date) - Date.parse(dateStr)) || a.date.localeCompare(b.date));
+}
+
+function datePicker() {
+  const d = pickedDate || addDays(todayStr(), 1);
+  const box = el('section', { class: 'card sage' }, el('h2', {}, '選日期做卡片'),
+    el('p', { class: 'muted small' }, '選一天，就能先做好那天的賀卡，不用等到當天。'),
+    el('input', { type: 'date', value: d, 'aria-label': '選擇日期', onchange: (e) => { pickedDate = e.target.value; const n = datePicker(); box.replaceWith(n); } }));
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return box;
+  const exact = occasionsOn(d);
+  const near = occasionsNear(d).filter((o) => o.date !== d);
+  if (!exact.length) box.append(el('p', { class: 'muted' }, `${fmtDate(d)}沒有節日或節氣，前後一週有這些：`));
+  const list = [...exact, ...near].slice(0, 8);
+  if (!list.length) box.append(el('p', { class: 'muted' }, '前後一週都沒有節日或節氣。'));
+  box.append(el('ul', { class: 'soon' }, list.map((o) => el('li', {},
+    el('span', {}, el('b', {}, o.name), el('small', {}, ' ' + fmtDate(o.date))),
+    el('button', { class: 'pill', onclick: () => openCard(null, o) }, '做卡片')))));
+  return box;
 }
 
 function exportYear() {
@@ -135,6 +165,18 @@ async function openCard(contact, occasion) {
     newAIText();
     newAIImage(false);
   }
+}
+
+function switchContact(id) {
+  if (!current) return;
+  const c = state.contacts.find((x) => x.id === id) || null;
+  current.contact = c;
+  current.tone = c ? c.tone : 'formal';
+  current.edited = null;
+  current.body = composeTemplate(current.occasion, current.tone, avoidList(c));
+  current.source = '範本';
+  renderPreview();
+  if (aiReady && state.settings.useAI) newAIText();
 }
 
 async function newAIText() {
@@ -185,7 +227,11 @@ async function renderPreview() {
     renderPreview.t = setTimeout(() => drawCurrent(canvas), 300); // 改字時圖片上的字跟著更新
   } }, current.edited || greetingText());
   box.replaceChildren(
-    el('h2', {}, '問候卡預覽', el('small', {}, contact ? `　給 ${contact.name}` : '　範例')),
+    el('h2', {}, '問候卡預覽', el('small', {}, `　${occasion.name}${occasion.date ? '・' + fmtDate(occasion.date) : ''}`)),
+    state.contacts.length ? el('label', { class: 'stylepick' }, '給誰',
+      el('select', { 'aria-label': '給誰', onchange: (e) => switchContact(e.target.value) },
+        el('option', { value: '', selected: !contact }, '不指定'),
+        state.contacts.map((c) => el('option', { value: c.id, selected: contact && c.id === contact.id }, c.name)))) : null,
     canvas,
     el('p', { class: 'muted', id: 'busy' }, busyText()),
     text,
@@ -213,7 +259,7 @@ async function renderPreview() {
 
 function drawCurrent(canvas) {
   if (!current) return null;
-  return renderCard(canvas, current.occasion, { background: current.bgBlob, subtitle: fmtDate(todayStr()), message: finalText(), signature: state.settings.signature || '' });
+  return renderCard(canvas, current.occasion, { background: current.bgBlob, subtitle: fmtDate(current.occasion.date || todayStr()), message: finalText(), signature: state.settings.signature || '' });
 }
 
 const finalText = () => current.edited || greetingText();
