@@ -29,15 +29,30 @@ const SCENES = {
   valentine: ['a few roses and soft ribbons', 'two coffee cups side by side on a cafe table', 'a bouquet of tulips wrapped in paper'],
   labor: ['a cup of coffee on a sunny windowsill, a relaxing day off', 'a hammock between two trees in a park', 'a bicycle parked by a riverside path'],
   christmas: ['a small decorated pine tree with wrapped gifts and soft fairy lights', 'a snowy village street with warm windows at night', 'gingerbread cookies and hot cocoa by a fireplace', 'a wreath on a wooden door with snow'],
-  dongzhi: ['a ceramic bowl of pink and white tangyuan in warm soup by a winter window', 'a family kitchen table with tangyuan being rolled by hand', 'a snowy rooftop view at dusk with a warm lit window', 'steaming dumplings and tangyuan on a wooden tray'],
+  dongzhi: ['a ceramic bowl of pink and white tangyuan (sweet glutinous rice balls) in clear sweet soup by a winter window', 'hands rolling small pink and white tangyuan rice balls on a wooden board, a bowl of finished tangyuan nearby', 'a family table at dusk with several bowls of tangyuan rice balls in soup and warm lamp light', 'a single spoon lifting one round tangyuan rice ball from a bowl of sweet soup, winter scenery outside'],
   cold: ['a knitted scarf, a mug of hot tea and a frosty window', 'a person in a warm coat walking on a cold misty street', 'a cat curled up on a wool blanket beside a heater', 'bare winter trees under a pale sky'],
   rain: ['a transparent umbrella and gentle raindrops on a city street', 'raindrops on a window with blurred city lights', 'rain boots and an umbrella by a front door', 'a quiet tea house seen through rain'],
   hot: ['a glass of iced drink with summer sunshine and leafy shadows', 'a watermelon slice and an electric fan', 'a shady tree by a blue swimming pool', 'shaved ice dessert on a cafe table'],
 };
-const TERM_SCENES = (name) => [
-  `a calm seasonal landscape that reflects the Chinese solar term ${name}, plants and sky`,
-  `seasonal fruits and flowers on a table for the Chinese solar term ${name}`,
-  `a countryside field and farmhouse during the Chinese solar term ${name}`,
+const NAMES_EN = {
+  newyear: "New Year's Day", chuxi: 'Chinese New Year\'s Eve', chunjie: 'Chinese Lunar New Year', yuanxiao: 'the Lantern Festival',
+  duanwu: 'the Dragon Boat Festival', qixi: 'Qixi Festival', zhongqiu: 'the Mid-Autumn Festival', chongyang: 'the Double Ninth Festival',
+  mother: "Mother's Day", father: "Father's Day", teacher: "Teachers' Day", valentine: "Valentine's Day", labor: 'Labor Day',
+  christmas: 'Christmas', dongzhi: 'the Chinese Winter Solstice festival (Dongzhi)', cold: 'a cold snap', rain: 'a rainy day', hot: 'a hot summer day',
+};
+const TERMS_EN = {
+  xiaohan: 'Minor Cold, deep winter', dahan: 'Major Cold, the coldest time of winter', lichun: 'Start of Spring', yushui: 'Rain Water, early spring drizzle',
+  jingzhe: 'Awakening of Insects, spring thunder', chunfen: 'Spring Equinox', qingming: 'Clear and Bright, fresh green spring', guyu: 'Grain Rain, late spring',
+  lixia: 'Start of Summer', xiaoman: 'Grain Buds, early summer fields', mangzhong: 'Grain in Ear, rice planting season', xiazhi: 'Summer Solstice',
+  xiaoshu: 'Minor Heat, midsummer', dashu: 'Major Heat, hottest summer days', liqiu: 'Start of Autumn', chushu: 'End of Heat, late summer',
+  bailu: 'White Dew, early autumn morning dew', qiufen: 'Autumn Equinox', hanlu: 'Cold Dew, mid autumn', shuangjiang: 'Frost Descent, late autumn',
+  lidong: 'Start of Winter', xiaoxue: 'Minor Snow, early winter', daxue: 'Major Snow, snowy winter',
+};
+
+const TERM_SCENES = (id) => [
+  `a calm seasonal landscape during ${TERMS_EN[id] || 'the changing season'}, plants and sky`,
+  `seasonal fruits and flowers on a table for ${TERMS_EN[id] || 'the changing season'}`,
+  `a countryside field and farmhouse during ${TERMS_EN[id] || 'the changing season'}`,
 ];
 
 // 畫風：使用者在網頁上選，伺服器只接受這份清單裡的值
@@ -89,10 +104,11 @@ export const STYLES = {
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
 export function imagePrompt(id, style = 'watercolor') {
-  const scene = pick(SCENES[id] || TERM_SCENES(OCCASIONS[id]));
+  const scene = pick(SCENES[id] || TERM_SCENES(id));
   const st = STYLES[style] || pick(Object.values(STYLES));
+  const what = NAMES_EN[id] ? `Greeting card background for ${NAMES_EN[id]}: ` : 'Greeting card background: ';
   const palette = st.own ? '' : 'Soft muted Morandi color palette (dusty rose, sage green, oatmeal beige, grey blue), ';
-  return `${scene}. ${palette}${st.p}, `
+  return `${what}${scene}. ${palette}${st.p}, `
     + 'main subject placed in the lower half, calm empty background in the upper third, '
     + 'no text, no letters, no characters, no words, no typography, no logos, no watermark.';
 }
