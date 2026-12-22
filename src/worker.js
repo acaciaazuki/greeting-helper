@@ -18,7 +18,8 @@ async function greeting(request, env) {
     });
     const text = extractText(out);
     return text ? json({ text }) : json({ error: 'AI 沒有回傳內容' }, 502);
-  } catch {
+  } catch (e) {
+    if (String(e && e.message || e).includes('4006')) return json({ error: 'quota' }, 429);
     return json({ error: 'AI 暫時無法使用' }, 502);
   }
 }
@@ -83,7 +84,9 @@ async function image(request, env) {
     const bytes = Uint8Array.from(atob(last), (c) => c.charCodeAt(0));
     return new Response(bytes, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'no-store', 'x-check': log.join(',') } });
   } catch (e) {
-    return json({ error: 'AI 暫時無法使用', detail: String(e && e.message || e).slice(0, 300), attempts: log }, 502);
+    const detail = String(e && e.message || e).slice(0, 300);
+    if (detail.includes('4006')) return json({ error: 'quota', detail }, 429);
+    return json({ error: 'AI 暫時無法使用', detail, attempts: log }, 502);
   }
 }
 

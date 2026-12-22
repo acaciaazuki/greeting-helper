@@ -108,6 +108,7 @@ export async function aiGreeting(occasion, relation, tone, signal) {
     body: JSON.stringify({ occasion: occasion.id, relation, tone }),
     signal,
   });
+  if (res.status === 429) throw new Error('quota');
   if (!res.ok) throw new Error('AI 暫時無法使用');
   const data = await res.json();
   if (!data.text) throw new Error('AI 沒有回傳問候語');

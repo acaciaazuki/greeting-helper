@@ -186,8 +186,8 @@ async function newAIText() {
   try {
     c.body = await aiGreeting(c.occasion, c.contact ? c.contact.relation : '同事', c.tone);
     c.source = 'AI'; c.edited = null;
-  } catch {
-    toast('AI 暫時寫不出來，先用範本');
+  } catch (e) {
+    toast(e && e.message === 'quota' ? '今天的免費 AI 額度用完了，早上 8 點會恢復，先用內建的' : 'AI 暫時寫不出來，先用範本');
     c.body = composeTemplate(c.occasion, c.tone, avoidList(c.contact));
     c.source = '範本'; c.edited = null;
   }
@@ -201,8 +201,8 @@ async function newAIImage(fresh) {
   setBusy('image', true);
   try {
     c.bgBlob = await aiBackground(c.occasion, { fresh, style: state.settings.imageStyle || 'watercolor' });
-  } catch {
-    toast('AI 暫時畫不出來，先用內建插畫');
+  } catch (e) {
+    toast(e && e.message === 'quota' ? '今天的免費 AI 額度用完了，早上 8 點會恢復，先用內建的' : 'AI 暫時畫不出來，先用內建插畫');
   }
   setBusy('image', false);
   if (current === c) renderPreview();

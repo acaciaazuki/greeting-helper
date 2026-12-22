@@ -134,6 +134,7 @@ export async function aiBackground(occasion, { fresh = false, style = 'watercolo
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ occasion: occasion.id, style }),
   });
+  if (res.status === 429) throw new Error('quota');
   if (!res.ok) throw new Error('AI 畫圖暫時無法使用');
   const blob = await res.blob();
   await putImage(key, blob);
