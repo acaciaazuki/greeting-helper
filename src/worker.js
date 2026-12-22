@@ -27,7 +27,7 @@ const CHECK_MODEL = '@cf/mistralai/mistral-small-3.1-24b-instruct';
 
 // 請看得懂圖的 AI 檢查：圖上有沒有字？湯圓類節日有沒有畫成包子、小籠包？東西有沒有畫得奇形怪狀？
 // 回傳 'ok' / 'text' / 'buns' / 'weird'；檢查本身失敗時回傳 null（就不擋）
-async function checkImage(env, b64, id) {
+async function checkImage(env, b64, id, describe = false) {
   const askBuns = id === 'dongzhi' || id === 'yuanxiao';
   const question = 'You are a strict quality checker for greeting card illustrations. Look at this image carefully and reply with exactly one word. '
     + 'Reply TEXT if there is any visible text, letters, numbers, Chinese or Japanese characters, signs, logos or writing anywhere, even small or blurry. '
@@ -38,12 +38,14 @@ async function checkImage(env, b64, id) {
   try {
     const out = await env.AI.run(env.CHECK_MODEL || CHECK_MODEL, {
       messages: [{ role: 'user', content: [
-        { type: 'text', text: question },
+        { type: 'text', text: describe ? 'Describe this image in one short sentence, then on a new line answer: ' + question : question },
         { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${b64}` } },
       ] }],
-      max_tokens: 10,
+      max_tokens: describe ? 80 : 10,
       temperature: 0,
     });
+    const raw = String((out && (out.response || (out.choices && out.choices[0] && out.choices[0].message && out.choices[0].message.content))) || '');
+    if (describe) return raw.slice(0, 300) || 'EMPTY';
     const t = String((out && (out.response || (out.choices && out.choices[0] && out.choices[0].message && out.choices[0].message.content))) || '').toUpperCase();
     if (t.includes('TEXT')) return 'text';
     if (t.includes('BUNS')) return 'buns';
@@ -51,7 +53,7 @@ async function checkImage(env, b64, id) {
     if (t.includes('OK')) return 'ok';
     return null;
   } catch (e) {
-    return null;
+    return describe ? `ERROR ${String(e && e.message || e).slice(0, 200)}` : null;
   }
 }
 
@@ -71,6 +73,7 @@ async function image(request, env) {
       const out = await env.AI.run(env.IMAGE_MODEL || IMAGE_MODEL, { prompt: imagePrompt(body.occasion, style), steps: 8 });
       if (!out || !out.image) { log.push('no-image'); continue; }
       last = out.image;
+      if (q.get('debug') === '2') return json({ describe: await checkImage(env, out.image, body.occasion, true) });
       const verdict = await checkImage(env, out.image, body.occasion);
       log.push(verdict || 'unchecked');
       if (verdict === 'ok' || verdict === null) break;
