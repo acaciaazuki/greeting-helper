@@ -109,10 +109,15 @@ export function paintPlaceholder(ctx, occasion, compact = false) {
 }
 
 // ---------- AI 背景（有快取）----------
-// 網頁上顯示的畫風選項（值要和伺服器的清單一致）
-export const STYLE_OPTIONS = [
-  ['watercolor', '水彩'], ['flat', '扁平插畫'], ['pencil', '色鉛筆'], ['papercut', '剪紙'],
-  ['oil', '油畫'], ['ink', '水墨'], ['photo', '照片感'], ['random', '每次隨機'],
+// 網頁上顯示的畫風選項（值要和伺服器的清單一致），依類別分組
+export const STYLE_GROUPS = [
+  ['插畫／手繪感', [['watercolor', '水彩'], ['pastel', '粉彩'], ['pencil', '色鉛筆'], ['flat', '扁平插畫'], ['lineart', '極簡線稿'], ['oil', '油畫'], ['riso', 'Risograph'], ['ink', '水墨']]],
+  ['卡通／角色設定', [['anime', '日系動畫'], ['chibi', 'Q 版'], ['sticker', '貼紙'], ['picturebook', '兒童繪本']]],
+  ['立體／材質感', [['figure', '3D 公仔'], ['clay', '黏土定格'], ['felt', '羊毛氈'], ['papercraft', '紙雕'], ['papercut', '剪紙'], ['bricks', '積木'], ['crochet', '毛線鉤織']]],
+  ['數位／未來感', [['pixel', 'Pixel Art'], ['retro8', '8-bit／16-bit'], ['cyberpunk', 'Cyberpunk'], ['synthwave', 'Synthwave'], ['isometric', '等角插畫']]],
+  ['平面／印刷感', [['swiss', '瑞士國際風格'], ['bauhaus', '包浩斯'], ['retroposter', '復古海報'], ['collage', '拼貼'], ['magazine', '雜誌編排']]],
+  ['攝影／寫實感', [['lifestyle', '生活照'], ['macro', '微距特寫'], ['polaroid', '拍立得'], ['bokeh', '淺景深'], ['documentary', '自然光紀實'], ['photo', '照片感']]],
+  ['其他', [['random', '每次隨機']]],
 ];
 
 const cacheKey = (o, style) => `${o.id}-${new Date().getFullYear()}-${style}`;

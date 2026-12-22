@@ -41,24 +41,60 @@ const TERM_SCENES = (name) => [
 ];
 
 // 畫風：使用者在網頁上選，伺服器只接受這份清單裡的值
+// own: true 表示這種畫風有自己的配色（例如霓虹），不套莫蘭迪色
 export const STYLES = {
-  watercolor: 'gentle watercolor illustration',
-  flat: 'flat vector illustration with simple clean shapes',
-  pencil: 'soft colored pencil drawing with visible paper texture',
-  papercut: 'layered paper cut art with soft shadows',
-  oil: 'textured impasto oil painting',
-  photo: 'soft-focus film photograph with natural light',
-  ink: 'Chinese ink wash painting with light color',
+  // 插畫／手繪感
+  watercolor: { p: 'gentle watercolor illustration' },
+  pastel: { p: 'soft chalk pastel drawing' },
+  pencil: { p: 'soft colored pencil drawing with visible paper texture' },
+  flat: { p: 'flat vector illustration with simple clean shapes' },
+  lineart: { p: 'minimalist single-line art drawing with lots of white space' },
+  oil: { p: 'textured impasto oil painting' },
+  riso: { p: 'risograph print illustration with grainy texture and limited spot colors' },
+  ink: { p: 'Chinese ink wash painting with light color' },
+  // 卡通／角色設定
+  anime: { p: 'Japanese anime background art, cel shading, soft lighting' },
+  chibi: { p: 'cute chibi cartoon style with big heads and small bodies' },
+  sticker: { p: 'cute die-cut sticker illustration with thick white outline' },
+  picturebook: { p: "children's picture book illustration, warm and whimsical" },
+  // 立體／材質感
+  figure: { p: '3D rendered vinyl toy figure style, soft studio lighting' },
+  clay: { p: 'claymation stop-motion style, handmade clay models' },
+  felt: { p: 'needle felted wool miniature style' },
+  papercraft: { p: 'layered paper sculpture art with soft shadows' },
+  papercut: { p: 'traditional paper cut art with soft shadows' },
+  bricks: { p: 'built from toy building bricks, plastic brick style' },
+  crochet: { p: 'crocheted yarn amigurumi style, knitted texture' },
+  // 數位／未來感
+  pixel: { p: 'detailed pixel art' },
+  retro8: { p: '8-bit and 16-bit retro video game graphics', own: true },
+  cyberpunk: { p: 'cyberpunk style with neon lights and rainy night city', own: true },
+  synthwave: { p: 'synthwave retro 1980s style with neon gradient sunset and grid', own: true },
+  isometric: { p: 'isometric 3D illustration, clean geometric' },
+  // 平面／印刷感
+  swiss: { p: 'Swiss international style poster composition, strong grid and geometric shapes' },
+  bauhaus: { p: 'Bauhaus style with primary geometric shapes', own: true },
+  retroposter: { p: 'vintage travel poster illustration style' },
+  collage: { p: 'mixed media paper collage with cut-out photos and textures' },
+  magazine: { p: 'editorial magazine layout style illustration with bold blocks of color' },
+  // 攝影／寫實感
+  lifestyle: { p: 'candid lifestyle photograph, natural and warm' },
+  macro: { p: 'macro close-up photograph with fine detail' },
+  polaroid: { p: 'instant polaroid photo look with soft faded colors' },
+  bokeh: { p: 'photograph with shallow depth of field and soft bokeh' },
+  documentary: { p: 'natural light documentary photograph, low saturation' },
+  photo: { p: 'soft-focus film photograph with natural light' },
 };
 
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
 export function imagePrompt(id, style = 'watercolor') {
   const scene = pick(SCENES[id] || TERM_SCENES(OCCASIONS[id]));
-  const styleText = STYLES[style] ? STYLES[style] : pick(Object.values(STYLES));
-  return `${scene}. Soft muted Morandi color palette (dusty rose, sage green, oatmeal beige, grey blue), ${styleText}, `
-    + 'airy and light mood, main subject placed in the lower half, calm empty background in the upper third, '
-    + 'no text, no letters, no characters, no words, no watermark.';
+  const st = STYLES[style] || pick(Object.values(STYLES));
+  const palette = st.own ? '' : 'Soft muted Morandi color palette (dusty rose, sage green, oatmeal beige, grey blue), ';
+  return `${scene}. ${palette}${st.p}, `
+    + 'main subject placed in the lower half, calm empty background in the upper third, '
+    + 'no text, no letters, no characters, no words, no typography, no logos, no watermark.';
 }
 
 export function greetingMessages(id, relation, tone) {
