@@ -124,8 +124,12 @@ const cacheKey = (o, style) => `${o.id}-${new Date().getFullYear()}-${style}`;
 
 export async function aiBackground(occasion, { fresh = false, style = 'watercolor' } = {}) {
   // 同一個節日、同一種畫風的圖存在裝置上重複使用；選「每次隨機」或按「換一張圖」才重畫
+  // 「每次隨機」在這裡先挑好一種畫風，畫好的圖也照那種畫風存起來重複使用
+  if (style === 'random') {
+    const all = STYLE_GROUPS.flatMap(([, opts]) => opts.map(([v]) => v)).filter((v) => v !== 'random');
+    style = all[Math.floor(Math.random() * all.length)];
+  }
   const key = cacheKey(occasion, style);
-  if (style === 'random') fresh = true;
   if (!fresh) {
     const hit = await getImage(key);
     if (hit) return hit;

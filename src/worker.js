@@ -2,7 +2,9 @@
 import { OCCASIONS, RELATIONS, TONES, STYLES, greetingMessages, imagePrompt, json, readBody, extractText } from './shared.js';
 
 // 可以在 Cloudflare 的環境變數 TEXT_MODEL、IMAGE_MODEL 換模型，不用改程式
-const TEXT_MODEL = '@cf/qwen/qwen3.8-27b';
+// 問候語用比較省額度的模型；它失敗時才改用備用模型
+const TEXT_MODEL = '@cf/google/gemma-4-26b-a4b-it';
+const TEXT_FALLBACK = '@cf/qwen/qwen3.8-27b';
 const IMAGE_MODEL = '@cf/black-forest-labs/flux-1-schnell';
 
 async function greeting(request, env) {
@@ -10,14 +12,18 @@ async function greeting(request, env) {
   if (!body || !OCCASIONS[body.occasion] || !RELATIONS.includes(body.relation) || !TONES[body.tone]) {
     return json({ error: '參數不正確' }, 400);
   }
+  const messages = greetingMessages(body.occasion, body.relation, body.tone);
   try {
-    const out = await env.AI.run(env.TEXT_MODEL || TEXT_MODEL, {
-      messages: greetingMessages(body.occasion, body.relation, body.tone),
-      max_tokens: 1500,
-      temperature: 0.9,
-    });
-    const text = extractText(out);
-    return text ? json({ text }) : json({ error: 'AI 沒有回傳內容' }, 502);
+    for (const model of [env.TEXT_MODEL || TEXT_MODEL, TEXT_FALLBACK]) {
+      try {
+        const out = await env.AI.run(model, { messages, max_tokens: model === TEXT_FALLBACK ? 1500 : 400, temperature: 0.9 });
+        const text = extractText(out);
+        if (text) return json({ text });
+      } catch (e) {
+        if (String(e && e.message || e).includes('4006')) throw e;
+      }
+    }
+    return json({ error: 'AI 沒有回傳內容' }, 502);
   } catch (e) {
     if (String(e && e.message || e).includes('4006')) return json({ error: 'quota' }, 429);
     return json({ error: 'AI 暫時無法使用' }, 502);
@@ -69,8 +75,8 @@ async function image(request, env) {
   const log = [];
   let last = null;
   try {
-    // 最多畫 3 次：檢查到有字、畫錯東西或奇形怪狀就重畫（步數 8 是這個模型的上限，畫得比較細）
-    for (let i = 0; i < 3; i++) {
+    // 最多畫 2 次（省額度）：檢查到有字、畫錯東西或奇形怪狀就重畫（步數 8 是這個模型的上限，畫得比較細）
+    for (let i = 0; i < 2; i++) {
       const out = await env.AI.run(env.IMAGE_MODEL || IMAGE_MODEL, { prompt: imagePrompt(body.occasion, style), steps: 8 });
       if (!out || !out.image) { log.push('no-image'); continue; }
       last = out.image;
