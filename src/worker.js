@@ -33,7 +33,6 @@ async function image(request, env) {
     const out = await env.AI.run(env.IMAGE_MODEL || IMAGE_MODEL, {
       prompt: imagePrompt(body.occasion),
       steps: 4,
-      seed: Math.floor(Math.random() * 1e9),
     });
     if (!out || !out.image) return json({ error: 'AI 沒有回傳圖片', got: out ? Object.keys(out) : null }, 502);
     const bytes = Uint8Array.from(atob(out.image), (c) => c.charCodeAt(0));
