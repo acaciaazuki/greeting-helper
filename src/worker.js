@@ -25,14 +25,16 @@ async function greeting(request, env) {
 
 const CHECK_MODEL = '@cf/mistralai/mistral-small-3.1-24b-instruct';
 
-// 請看得懂圖的 AI 檢查：圖上有沒有字？湯圓類節日有沒有畫成包子、小籠包？
-// 回傳 'ok' / 'text' / 'buns'；檢查本身失敗時回傳 null（就不擋）
+// 請看得懂圖的 AI 檢查：圖上有沒有字？湯圓類節日有沒有畫成包子、小籠包？東西有沒有畫得奇形怪狀？
+// 回傳 'ok' / 'text' / 'buns' / 'weird'；檢查本身失敗時回傳 null（就不擋）
 async function checkImage(env, b64, id) {
   const askBuns = id === 'dongzhi' || id === 'yuanxiao';
-  const question = 'Look at this image carefully. Reply with exactly one word. '
-    + 'Reply TEXT if there is any visible text, letters, numbers, Chinese or Japanese characters, signs, logos or writing anywhere in the image, even small or blurry. '
-    + (askBuns ? 'Otherwise reply BUNS if it shows steamed buns, xiaolongbao, dumplings or bamboo steamers. ' : '')
-    + 'Otherwise reply OK.';
+  const question = 'You are a strict quality checker for greeting card illustrations. Look at this image carefully and reply with exactly one word. '
+    + 'Reply TEXT if there is any visible text, letters, numbers, Chinese or Japanese characters, signs, logos or writing anywhere, even small or blurry. '
+    + (askBuns ? 'Otherwise reply BUNS if it shows steamed buns, xiaolongbao, dumplings or bamboo steamers instead of small smooth round rice balls. ' : '')
+    + 'Otherwise reply WEIRD if anything looks deformed, distorted, melted, malformed, oddly shaped, fused together, or physically impossible, '
+    + 'such as misshapen food, warped bowls or spoons, extra or broken limbs, or unnatural blobs. '
+    + 'Otherwise reply OK only if everything looks natural, well-formed and pleasant.';
   try {
     const out = await env.AI.run(env.CHECK_MODEL || CHECK_MODEL, {
       messages: [{ role: 'user', content: [
@@ -45,6 +47,7 @@ async function checkImage(env, b64, id) {
     const t = String((out && (out.response || (out.choices && out.choices[0] && out.choices[0].message && out.choices[0].message.content))) || '').toUpperCase();
     if (t.includes('TEXT')) return 'text';
     if (t.includes('BUNS')) return 'buns';
+    if (t.includes('WEIRD')) return 'weird';
     if (t.includes('OK')) return 'ok';
     return null;
   } catch (e) {
@@ -63,9 +66,9 @@ async function image(request, env) {
   const log = [];
   let last = null;
   try {
-    // 最多畫 3 次：檢查到有字或畫錯東西就重畫
+    // 最多畫 3 次：檢查到有字、畫錯東西或奇形怪狀就重畫（步數 8 是這個模型的上限，畫得比較細）
     for (let i = 0; i < 3; i++) {
-      const out = await env.AI.run(env.IMAGE_MODEL || IMAGE_MODEL, { prompt: imagePrompt(body.occasion, style), steps: 4 });
+      const out = await env.AI.run(env.IMAGE_MODEL || IMAGE_MODEL, { prompt: imagePrompt(body.occasion, style), steps: 8 });
       if (!out || !out.image) { log.push('no-image'); continue; }
       last = out.image;
       const verdict = await checkImage(env, out.image, body.occasion);
