@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { LIBRARY, THEMES } from '../public/js/library.js';
-import { sceneCount, autoStyle } from '../public/js/scenes.js';
+import { sceneCount, autoStyle, SPECIALS, specialCount } from '../public/js/scenes.js';
 import { INK_FLOWERS, inkCount } from '../public/js/inkflowers.js';
+import { PEARLS } from '../public/js/pearls.js';
 import { composeTemplate, anyCard, TONES, WEATHER_OCCASIONS } from '../public/js/greetings.js';
 import { occasionsOfYear } from '../public/js/holidays.js';
 import { OCCASIONS, TONES as SERVER_TONES } from '../src/shared.js';
@@ -34,12 +35,14 @@ const more = (await import('node:fs')).readFileSync(new URL('../public/js/scenes
 for (const [, name] of more.matchAll(/\bmid\((\w+)/g)) { assert.ok(!heroes[name], `插畫主角重複 ${name}`); heroes[name] = 1; }
 for (const line of more.trim().split('\n')) assert.equal([...line.matchAll(/\bmid\(/g)].length, 2, line.slice(0, 40));
 for (const [id] of INK_FLOWERS) assert.equal(inkCount(id), 4);
+assert.equal(PEARLS.length, 12);
+for (const k of [0, 1]) assert.equal(new Set(PEARLS.map((x) => x[k])).size, 12, '戴珍珠耳環的動物：動物和材質都不能重複');
 console.log(`插畫主角 ${Object.keys(heroes).length} 種，沒有重複`);
 console.log(`問候語 ${seen.size} 句、場合 ${Object.keys(OCCASIONS).length} 種，測試通過`);
 // README 裡的數字和檔案表要跟程式一致，忘記更新時這裡會提醒
 const fs = await import('node:fs');
 const readme = fs.readFileSync(new URL('../README.md', import.meta.url), 'utf8');
-const scenes = Object.keys(OCCASIONS).reduce((n, id) => n + sceneCount(id), 0) + INK_FLOWERS.reduce((n, [id]) => n + inkCount(id), 0);
+const scenes = Object.keys(OCCASIONS).reduce((n, id) => n + sceneCount(id), 0) + SPECIALS.flatMap((g) => g[1]).reduce((n, [id]) => n + specialCount(id), 0);
 assert.ok(readme.includes(`${seen.size} 句`), `README 的問候語數量要改成 ${seen.size} 句`);
 assert.ok(readme.includes(`${scenes} 張插畫`), `README 的插畫數量要改成 ${scenes} 張插畫`);
 for (const f of fs.readdirSync(new URL('../public/js', import.meta.url))) assert.ok(readme.includes(`public/js/${f}`), `README 的檔案表少了 public/js/${f}`);

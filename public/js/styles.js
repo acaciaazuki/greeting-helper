@@ -24,7 +24,7 @@ export function noise(w, h, cell, r) {
 }
 const luma = (d, i) => 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
 // 每個點的輪廓強度
-function edges(d, w, h, s = 1) {
+export function edges(d, w, h, s = 1) {
   const L = new Float32Array(w * h), E = new Float32Array(w * h);
   for (let i = 0; i < L.length; i++) L[i] = luma(d, i * 4);
   for (let y = s; y < h - s; y++) for (let x = s; x < w - s; x++) {

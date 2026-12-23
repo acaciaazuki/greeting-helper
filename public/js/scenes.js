@@ -1,8 +1,9 @@
 // Claude 事先畫好的插畫：用畫布即時畫出來，不用連網、不花 AI 額度。
-// 第二批在 scenes-more.js，梅蘭竹菊在 inkflowers.js。每個場合有好幾種畫面，每張圖的主角在整套裡只出現一次；按「換一張圖」會輪流換。主角放在中間（y 380–1020），上下留給文字。
+// 第二批在 scenes-more.js，梅蘭竹菊在 inkflowers.js，戴珍珠耳環的動物在 pearls.js。每個場合有好幾種畫面，每張圖的主角在整套裡只出現一次；按「換一張圖」會輪流換。主角放在中間（y 380–1020），上下留給文字。
 import { ART_STYLES, applyStyle, drawPaperLayer } from './styles.js';
 import { moreScenes } from './scenes-more.js';
-import { isInkFlower, inkCount, paintInkFlower } from './inkflowers.js';
+import { INK_FLOWERS, isInkFlower, inkCount, paintInkFlower } from './inkflowers.js';
+import { PEARLS, paintPearl } from './pearls.js';
 
 const W = 1080, H = 1350, TAU = Math.PI * 2;
 
@@ -380,13 +381,17 @@ function paper(ctx, r) {
   for (let i = 0; i < 5200; i++) { ctx.fillStyle = r() < 0.5 ? 'rgba(255,255,255,.10)' : 'rgba(80,60,50,.05)'; ctx.fillRect(r() * W, r() * H, 1 + r() * 3, 1 + r() * 3); }
 }
 
-// 梅蘭竹菊：什麼場合都能用，按「換一張圖」會在同一種花的 4 張裡輪流換
-function drawInkFlower(ctx, style, variant) {
-  const n = inkCount(style), v = ((variant % n) + n) % n, key = `${style}-${v}`;
+// 不分場合的內建畫：寫意彩墨（每種花 4 張）、戴珍珠耳環的動物（12 張）。按「換一張圖」會在同一組裡輪流換
+export const SPECIALS = [['寫意彩墨', INK_FLOWERS], ['可愛動物名畫', [['pearl', '戴珍珠耳環的動物']]]];
+export const isSpecial = (style) => isInkFlower(style) || style === 'pearl';
+export const specialCount = (style) => (style === 'pearl' ? PEARLS.length : inkCount(style));
+function drawSpecial(ctx, style, variant) {
+  const n = specialCount(style), v = ((variant % n) + n) % n, key = `${style}-${v}`;
   let cv = cache.get(key);
   if (!cv) {
     cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-    paintInkFlower(cv.getContext('2d', { willReadFrequently: true }), style, v, rng(hash(key)));
+    const c = cv.getContext('2d', { willReadFrequently: true }), r = rng(hash(key));
+    if (style === 'pearl') paintPearl(c, v, r); else paintInkFlower(c, style, v, r);
     cache.clear(); cache.set(key, cv);
   }
   ctx.drawImage(cv, 0, 0);
@@ -397,7 +402,7 @@ const cache = new Map(); // 只留最近一張，打字改字時不用整張重�
 export function paintScene(ctx, id, variant = 0, style = 'auto') {
   const list = S[id];
   if (!list) return false;
-  if (isInkFlower(style)) return drawInkFlower(ctx, style, variant);
+  if (isSpecial(style)) return drawSpecial(ctx, style, variant);
   const v = ((variant % list.length) + list.length) % list.length;
   if (!ART_STYLES.some(([k]) => k === style)) style = autoStyle(id, v);
   const key = `${id}-${v}-${style}`;

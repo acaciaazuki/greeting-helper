@@ -3,9 +3,8 @@ import { load, uid, exportBackup, importBackup, clearImages, imageKeys, parseIma
 import { RELATIONS, TONES, WEATHER_OCCASIONS, composeTemplate, fullGreeting, aiGreeting, anyCard } from './greetings.js';
 import { cityWeather, normalizeCity } from './weather.js';
 import { renderCard, aiBackground, canvasBlob, STYLE_GROUPS } from './card.js';
-import { sceneCount, autoStyle } from './scenes.js';
+import { sceneCount, autoStyle, SPECIALS, isSpecial } from './scenes.js';
 import { ART_STYLES } from './styles.js';
-import { INK_FLOWERS, isInkFlower } from './inkflowers.js';
 import { THEMES } from './library.js';
 import { lunarOf, LUNAR_MIN, LUNAR_MAX } from './lunar.js';
 import { fontsFor, pickFont } from './fonts.js';
@@ -282,8 +281,8 @@ async function newAIText() {
   if (current === c) renderPreview();
 }
 
-// 選了寫意彩墨（梅蘭竹菊）就用內建的畫，不請 AI 畫
-const flower = () => (isInkFlower(state.settings.flower) ? state.settings.flower : '');
+// 選了寫意彩墨或動物名畫就用內建的畫，不請 AI 畫
+const flower = () => (isSpecial(state.settings.flower) ? state.settings.flower : '');
 let imageNo = 0; // 等 AI 畫圖時又換了畫風，舊的圖就不用
 async function newAIImage(fresh) {
   if (!current || flower()) return;
@@ -399,10 +398,10 @@ async function renderPreview() {
   await drawCurrent(canvas);
 }
 
-// 畫風選單最後（或最前）的「寫意彩墨」：AI 有沒有開都能選
-const flowerGroup = () => el('optgroup', { label: t`寫意彩墨` }, INK_FLOWERS.map(([v, name]) => el('option', { value: v, selected: v === flower() }, tr(name))));
+// 畫風選單裡不分場合的內建畫：AI 有沒有開都能選
+const flowerGroup = () => SPECIALS.map(([g, list]) => el('optgroup', { label: tr(g) }, list.map(([v, name]) => el('option', { value: v, selected: v === flower() }, tr(name)))));
 function pickStyle(key, v) {
-  if (isInkFlower(v)) { state.settings.flower = v; imageNo++; setBusy('image', false); } else { state.settings.flower = ''; state.settings[key] = v; }
+  if (isSpecial(v)) { state.settings.flower = v; imageNo++; setBusy('image', false); } else { state.settings.flower = ''; state.settings[key] = v; }
   persist();
   if (key === 'imageStyle' && !flower()) return newAIImage(false);
   current.bgBlob = null;
