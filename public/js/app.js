@@ -1,5 +1,5 @@
 import { todayStr, occasionsOn, upcoming, addDays, weekday, hasLunarData, occasionsOfYear } from './holidays.js';
-import { load, uid, exportBackup, importBackup, clearImages, openStore, onSaveFailed } from './store.js';
+import { load, uid, exportBackup, importBackup, clearImages, clearLocal, hasLocal, defaults, openStore, onSaveFailed } from './store.js';
 import { RELATIONS, TONES, WEATHER_OCCASIONS, composeTemplate, fullGreeting, aiGreeting, anyCard } from './greetings.js';
 import { cityWeather, normalizeCity } from './weather.js';
 import { renderCard, aiBackground, canvasBlob, STYLE_GROUPS } from './card.js';
@@ -8,11 +8,13 @@ import { ART_STYLES } from './styles.js';
 import { THEMES } from './library.js';
 import { lunarOf, LUNAR_MIN, LUNAR_MAX } from './lunar.js';
 import { FONTS, pickFont } from './fonts.js';
-import { PRIVACY, LICENSES, UPDATED } from './legal.js';
-import { account, init, persist, retry, login as goLogin, logout, removeCloud, moveLegacy } from './account.js';
+import { privacyNodes, licenseNodes } from './legal.js';
+import { askConsent } from './consent.js';
+import { account, init, siteLogin, persist, retry, login as goLogin, logout, removeCloud, moveLegacy } from './account.js';
+import { icon } from './icons.js';
 import { icsFor } from './ics.js';
 import { isNative } from './device.js';
-import { startPwa, installState, install, canSaveFont, saveFont } from './pwa.js';
+import { startPwa, startOffline, installState, install, canSaveFont, saveFont } from './pwa.js';
 
 const readable = await openStore(); // iOS App 要先把檔案讀進來
 const state = load();
@@ -70,7 +72,8 @@ function personRow(c, o, extra = '') {
 }
 
 function renderToday() {
-  const view = $('#view'); view.replaceChildren(...notices());
+  // 電腦版是兩欄，順序和手機一樣：今天、天氣、（預覽）、快到了、月曆
+  const view = el('div', { class: 'home' }); $('#view').replaceChildren(...notices(), view);
   const today = todayStr();
   const occs = occasionsOn(today).filter((o) => o.group !== 'term' || !state.contacts.length || state.contacts.some((c) => wantsOccasion(c, o)));
 
@@ -88,7 +91,7 @@ function renderToday() {
       el('button', { class: 'pill', onclick: () => openCard(null, o) }, '先看看問候卡'));
   }
   hol.append(el('p', { class: 'muted small' }, '隨時都可以做：'), el('div', { class: 'actions' },
-    [['萬用卡'], ['生日卡', '生日快樂'], ['恭賀卡', '恭喜您']].map(([t, title]) => el('button', { class: 'pill', onclick: () => openCard(null, anyCard(today, title)) }, t))));
+    [['any', '萬用卡'], ['birthday', '生日卡', '生日快樂'], ['congrats', '恭賀卡', '恭喜您']].map(([pic, t, title]) => el('button', { class: 'pill with-icon', onclick: () => openCard(null, anyCard(today, title)) }, icon(pic), t))));
   view.append(hol);
 
   // 天氣卡
@@ -103,7 +106,7 @@ function renderToday() {
   }
   // 不用等提醒，也可以自己挑天氣做卡片
   wx.append(el('p', { class: 'muted small' }, '也可以自己選天氣做卡片：'),
-    el('div', { class: 'actions' }, Object.values(WEATHER_OCCASIONS).map((o) => el('button', { class: 'pill', onclick: () => openCard(null, { ...o, date: today }) }, o.name))));
+    el('div', { class: 'actions' }, Object.values(WEATHER_OCCASIONS).map((o) => el('button', { class: 'pill with-icon', onclick: () => openCard(null, { ...o, date: today }) }, icon(o.id), o.name))));
   view.append(wx);
 
   // 問候卡預覽
@@ -116,9 +119,9 @@ function renderToday() {
   up.append(el('ul', { class: 'soon' }, soon.map((o) => el('li', {},
     el('span', {}, el('b', {}, o.name), el('small', {}, ' ' + fmtDate(o.date))),
     el('span', {},
-      el('button', { class: 'pill', onclick: () => openCard(null, o) }, '做卡片'),
-      el('button', { class: 'pill blue', onclick: () => download(icsFor([o]), `${o.name}.ics`) }, '加入行事曆'))))));
-  up.append(el('button', { class: 'link', onclick: exportYear }, '把未來一年的大節日都加入行事曆'));
+      el('button', { class: 'pill primary', onclick: () => openCard(null, o) }, '做卡片'),
+      el('button', { class: 'pill second', onclick: () => download(icsFor([o]), `${o.name}.ics`) }, '加入行事曆'))))));
+  up.append(el('button', { class: 'pill second with-icon year', onclick: exportYear }, icon('calendar'), '把未來一年的大節日都加入行事曆'));
   if (!hasLunarData(Number(today.slice(0, 4)) + 1)) up.append(el('p', { class: 'muted' }, '明年的農曆節日資料還沒更新。'));
   view.append(up);
   view.append(calendar());
@@ -168,8 +171,8 @@ function calendar(focusDay = false) {
   // 選到的那天可以做什麼
   const any = anyCard(pickedDate);
   const row = (o, note) => el('li', {}, el('span', {}, el('b', {}, o.name), el('small', {}, note ? ' ' + note : '')),
-    el('span', {}, el('button', { class: 'pill', onclick: () => openCard(null, o) }, '做卡片'),
-      el('button', { class: 'pill blue', onclick: () => download(icsFor([o]), `${o.name}-${o.date}.ics`) }, '加入行事曆')));
+    el('span', {}, el('button', { class: 'pill primary', onclick: () => openCard(null, o) }, '做卡片'),
+      el('button', { class: 'pill second', onclick: () => download(icsFor([o]), `${o.name}-${o.date}.ics`) }, '加入行事曆')));
   box.append(el('h3', { class: 'picked' }, `${fmtDate(pickedDate)}・${lunarText(pickedDate)}`),
     el('ul', { class: 'soon' }, occasionsOn(pickedDate).map((o) => row(o)), row(any, '任何場合')));
   return box;
@@ -451,7 +454,11 @@ function renderSent() {
   if (!state.sent.length) s.append(el('p', { class: 'muted' }, '傳完問候後按「我傳給某某了，記下來」，就會出現在這裡。同一個人下次會盡量換不同的句子。'));
   s.append(el('ul', { class: 'sent' }, state.sent.map((x) => el('li', {},
     el('div', {}, el('b', {}, x.name), el('small', {}, ` ${x.occasion}・${fmtDate(x.date)}`)),
-    el('p', {}, x.text)))));
+    el('p', {}, x.text),
+    el('button', { class: 'pill ghost', 'aria-label': `刪除傳給${x.name}的${x.occasion}問候`, onclick: async () => {
+      if (!await ask(`要刪除傳給「${x.name}」的這筆問候嗎？刪除後無法復原。`, '刪除')) return;
+      state.sent = state.sent.filter((y) => (x.id ? y.id !== x.id : y !== x)); persist(); renderSent(); toast('已刪除');
+    } }, '刪除')))));
   view.append(s);
 }
 
@@ -462,9 +469,15 @@ const login = () => (navigator.onLine ? goLogin() : toast('要連上網路才能
 function renderAccount() {
   const box = $('#account');
   const offline = account.status === 'offline';
+  if (account.mode === 'local' && !account.email && !offline) { // 按了會到設定頁的「帳號」
+    const b = el('button', { class: 'lock', title: account.enabled ? '目前為本機模式，點此登入 Google 帳號同步' : '目前為本機模式，點此查看說明', onclick: () => {
+      go('settings'); const card = $('#account-card'); card?.scrollIntoView({ block: 'center' }); card?.querySelector('h2').focus({ preventScroll: true });
+    } });
+    b.innerHTML = LOCK; b.append('資料只在這台裝置'); box.replaceChildren(b); return;
+  }
   if (account.enabled && !account.email && !offline) { box.replaceChildren(el('button', { class: 'pill dark', onclick: login }, '用 Google 登入')); return; }
   const chip = el('span', { class: 'lock', role: 'status' }); chip.innerHTML = LOCK;
-  chip.append(account.email || account.mode === 'error' ? STATUS[account.status] : '資料只在這台裝置');
+  chip.append(STATUS[account.status]);
   box.replaceChildren(chip);
 }
 // 頁面最上方的提醒。needLogin：這一頁的內容要登入才會保存
@@ -484,8 +497,10 @@ function notices(needLogin = false) {
   return out;
 }
 function accountCard() {
-  if (!account.enabled || account.status === 'offline') return [];
-  if (!account.email) return [el('section', { class: 'card rose' }, el('h2', {}, '帳號'), el('p', {}, account.mode === 'local' ? '登入後，這台裝置的聯絡人和紀錄可以搬到您自己的 Google 帳號，換裝置也能用。' : '登入後，聯絡人、傳過的紀錄和設定會存在您自己的 Google 帳號，換裝置也能用。沒登入也可以做卡片。'),
+  if (account.status === 'offline') return [];
+  if (!account.enabled) return account.mode !== 'local' ? [] : [el('section', { class: 'card rose', id: 'account-card' }, el('h2', { tabindex: -1 }, '帳號'),
+    el('p', {}, `現在是本機模式：聯絡人和紀錄只存在這台裝置，不會同步。${isNative() ? 'App ' : '這個網站'}還沒有開放 Google 登入，換裝置前請先到下面的「資料」下載備份。`))];
+  if (!account.email) return [el('section', { class: 'card rose', id: 'account-card' }, el('h2', { tabindex: -1 }, '帳號'), el('p', {}, account.mode === 'local' ? '登入後，這台裝置的聯絡人和紀錄可以搬到您自己的 Google 帳號，換裝置也能用。' : '登入後，聯絡人、傳過的紀錄和設定會存在您自己的 Google 帳號，換裝置也能用。沒登入也可以做卡片。'),
     el('div', { class: 'actions' }, el('button', { class: 'pill dark', onclick: login }, '用 Google 登入')),
     el('p', { class: 'muted small' }, 'Google 會問您是否允許「查看及管理這個應用程式在您雲端硬碟中的設定資料」，請打勾。這個網站看不到您其他的檔案。'))];
   return [el('section', { class: 'card rose' }, el('h2', {}, '帳號'), el('p', {}, account.email), el('p', { class: 'muted small' }, '登出後，這台裝置不會留下聯絡人、紀錄、設定和圖片。資料仍在您的 Google 帳號裡。'),
@@ -569,19 +584,19 @@ function renderDoc(title, ...body) {
   window.scrollTo(0, 0); $('.doc h2').focus();
 }
 function renderPrivacy() {
-  renderDoc('隱私權政策', el('p', { class: 'muted small' }, `更新日期：${UPDATED}`),
-    ...PRIVACY(account.enabled, isNative()).flatMap(([h, ps]) => [el('h3', {}, h), ps.length > 1 ? el('ul', { class: 'dots' }, ps.map((p) => el('li', {}, p))) : el('p', {}, ps[0])]));
+  renderDoc('隱私權政策', ...privacyNodes(account.enabled, isNative()));
 }
 function renderLicenses() {
-  renderDoc('第三方授權清單', el('p', {}, '問候小幫手使用了下列字體、資料和服務，謝謝這些作者。'),
-    ...LICENSES.flatMap(([h, items]) => [el('h3', {}, h), el('ul', { class: 'sent' }, items.map(([n, d, url, t]) => el('li', {}, el('b', {}, n), el('p', {}, d, url ? '　' : '', url ? el('a', { href: url, target: '_blank', rel: 'noopener' }, t) : null))))]));
+  renderDoc('第三方授權清單', ...licenseNodes());
 }
 
 // ---------- 導覽 ----------
 const VIEWS = { today: renderToday, contacts: () => renderContacts(), sent: renderSent, settings: renderSettings };
 let shown = 'today';
 function go(name) {
+  if (!started) return;
   shown = name;
+  $('#view').classList.toggle('wide', name === 'today'); // 只有首頁在電腦上用寬版
   document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.view === name));
   VIEWS[name]();
   window.scrollTo(0, 0);
@@ -604,6 +619,24 @@ const changed = (what) => {
 };
 onSaveFailed(() => toast(account.mode === 'error' ? STATUS.device : '這台裝置存不進去，請確認還有空間，或先下載備份'));
 startPwa(() => { const box = $('#install'); if (box) box.replaceWith(installCard()); });
+let started = false; // 同意之前，下面的按鈕都不會有反應
+// 選了不同意的人，還是可以帶走或刪除自己的資料
+const site = await siteLogin();
+function dataButtons(say) {
+  if (!site.email && !hasLocal()) return [];
+  const run = (job) => async (e) => { const b = e.currentTarget; b.disabled = true; say('處理中…'); try { await job(); } catch { say('沒有成功，請稍後再試'); } b.disabled = false; };
+  const open = async () => { await init(state, () => {}, readable); if (account.mode === 'error') throw new Error('read'); };
+  return [
+    el('button', { type: 'button', class: 'pill', onclick: run(async () => { await open(); download(exportBackup(state), `問候小幫手備份-${todayStr()}.json`); say('備份準備好了'); }) }, '下載備份'),
+    el('button', { type: 'button', class: 'pill ghost', onclick: run(async () => {
+      if (!await ask(site.email ? '要刪除 Google 帳號裡和這台裝置上的所有資料嗎？刪除後無法復原。' : '要刪除這台裝置上的所有資料嗎？刪除後無法復原。', '全部刪除')) { say(''); return; }
+      if (site.email) { await open(); if (!await removeCloud()) throw new Error('delete'); return; }
+      Object.assign(state, defaults()); await clearLocal(); await clearImages(); say('已刪除');
+    }) }, '刪除我的資料')];
+}
+// 同意之後才讀取資料、查天氣和存離線檔案
+await askConsent({ login: site.enabled, native: isNative(), el, dataButtons });
+started = true; startOffline();
 Promise.all([checkAI(), init(state, changed, readable)]).finally(() => {
   renderAccount(); go('today');
   const r = new URLSearchParams(location.search).get('login');
@@ -613,6 +646,7 @@ Promise.all([checkAI(), init(state, changed, readable)]).finally(() => {
 // 斷網時改用內建內容；連上後把剛才沒讀到、沒存到的補上
 addEventListener('offline', () => { aiReady = false; });
 addEventListener('online', async () => {
+  if (!started) return;
   await checkAI();
   const was = account.status === 'offline';
   if (was) { await init(state, changed); renderAccount(); } else if (account.mode === 'cloud' && account.status === 'failed') await retry();
