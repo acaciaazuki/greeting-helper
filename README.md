@@ -41,7 +41,7 @@
 | `public/js/weather.js`、`public/js/ics.js`、`public/js/store.js` | 天氣、行事曆檔、裝置內的儲存 |
 | `public/sw.js`、`public/js/pwa.js` | 離線使用、安裝到桌面、下載整套字體 |
 | `public/js/device.js` | iOS App 的檔案儲存 |
-| `public/manifest.webmanifest`、`public/icons/` | App 的名稱和圖示 |
+| `public/manifest.webmanifest`、`public/icons/` | App 的名稱和圖示（台灣羊桃的白花裝在粉色信封裡）；原圖是 `icon.svg`，改了要重新產生各尺寸 PNG 和 `app/` 裡的 iOS 圖示 |
 | `app/` | iOS App 專案（Capacitor），網頁直接用 `public/`；套件只裝在這裡，不影響網站部署 |
 | `.github/workflows/ios.yml` | 在 GitHub 的 Mac 上建置 iOS App，並用模擬器檢查儲存 |
 | `public/js/account.js`、`src/account.js` | 登入、同步、登出（網頁端、伺服器端） |
