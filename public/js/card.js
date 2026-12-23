@@ -1,6 +1,6 @@
 // 問候卡圖片：背景（AI 畫的或內建插畫）＋網頁自己疊上中文字。
 // AI 畫的中文常會錯字，所以字一律由這裡畫上去。
-import { getImage, putImage } from './store.js';
+import { getImage, addImage, imageKeys } from './store.js';
 import { paintScene } from './scenes.js';
 import { fontStack, pickFont, loadFont } from './fonts.js';
 
@@ -125,8 +125,8 @@ export const STYLE_GROUPS = [
 
 const cacheKey = (o, style) => `${o.id}-${new Date().getFullYear()}-${style}`;
 
-export async function aiBackground(occasion, { fresh = false, style = 'watercolor' } = {}) {
-  // 同一個節日、同一種畫風的圖存在裝置上重複使用；選「每次隨機」或按「換一張圖」才重畫
+export async function aiBackground(occasion, { fresh = false, style = 'watercolor', onFull = () => {} } = {}) {
+  // 同一個節日、同一種畫風先用最近畫的那張；按「換一張圖」才重畫，之前的也會留著
   // 「每次隨機」在這裡先挑好一種畫風，畫好的圖也照那種畫風存起來重複使用
   if (style === 'random') {
     const all = STYLE_GROUPS.flatMap(([, opts]) => opts.map(([v]) => v)).filter((v) => v !== 'random');
@@ -134,7 +134,7 @@ export async function aiBackground(occasion, { fresh = false, style = 'watercolo
   }
   const key = cacheKey(occasion, style);
   if (!fresh) {
-    const hit = await getImage(key);
+    const last = (await imageKeys(key)).find((k) => k.split('#')[0] === key), hit = last && await getImage(last);
     if (hit) return hit;
   }
   const res = await fetch('/api/image', {
@@ -144,7 +144,7 @@ export async function aiBackground(occasion, { fresh = false, style = 'watercolo
   if (res.status === 429) throw new Error('quota');
   if (!res.ok) throw new Error('AI 畫圖暫時無法使用');
   const blob = await res.blob();
-  await putImage(key, blob);
+  if (!await addImage(key, blob)) onFull();
   return blob;
 }
 

@@ -142,3 +142,16 @@ a { color: #55664F; text-underline-offset: 3px; }
   .home .day { min-height: 37px; padding: 1px 0 2px; line-height: 1.15; border-radius: 10px; }
 }
 @media (max-width: 380px) { .calbar { gap: 4px; } .calbar .pill { padding: 0 10px; } .calbar select { padding: 0 22px 0 10px; background-position: right 8px center; } }
+/* 傳過的 → AI 圖片 */
+.pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 16px 12px; }
+.pics img { width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 14px; display: block; background: #EFE9E1; margin-bottom: 6px; }
+.pics small { display: block; } .pics .actions { margin-top: 4px; gap: 0; } .pics .pill { padding: 7px 13px; margin: 0 4px 0 0; }
+/* 手機：左邊小縮圖、右邊按鈕，一張一列 */
+@media (max-width: 899px) {
+  .pics { grid-template-columns: 1fr; gap: 10px; }
+  .pics li { display: grid; grid-template-columns: 56px 1fr auto; column-gap: 12px; align-items: center; }
+  .pics img { grid-row: 1 / 3; margin: 0; border-radius: 10px; }
+  .pics b { grid-column: 2; grid-row: 1; align-self: end; line-height: 1.35; } .pics small { grid-column: 2; grid-row: 2; align-self: start; }
+  .pics .actions { grid-column: 3; grid-row: 1 / 3; margin: 0; flex-wrap: nowrap; }
+}
+@media (max-width: 380px) { .pics li { column-gap: 8px; } .pics .pill { padding: 7px 10px; } }

@@ -6,7 +6,7 @@ export const EFFECTIVE = '2026 年 12 月 23 日'; // 第一版的日期，不�
 export const UPDATED = '2026 年 12 月 23 日';
 export const LICENSES_UPDATED = '2026 年 12 月 23 日';
 // 這次改了什麼：只留最新一次，會顯示在更新後的同意跳窗最上面
-export const CHANGES = ['隱私權政策改成比較短的版本。', '「傳過的」可以逐筆刪除。'];
+export const CHANGES = ['AI 畫過的背景圖現在每張都會留在您的裝置，可以到「傳過的」挑回來用，或自己刪除。'];
 const CONTACT = 'acacia.qiqi@gmail.com'; // 聯絡信箱
 
 // 上面是重點，下面每一節點開才看得到細節。內容可以是文字或 [條列]；網址和 {email} 會自動變成連結。
@@ -34,7 +34,7 @@ export function PRIVACY(login, native = false) {
         cloud && '登入 Cookie：加密保存電子郵件地址和登入憑證，只用來維持登入。連續 180 天沒有使用就失效。',
         local && '聯絡人、紀錄和設定：存在這個瀏覽器裡。清除瀏覽器資料或換裝置就會消失，請先下載備份。',
         native && '聯絡人、紀錄和設定：存在 App 的檔案裡。有開 iCloud 備份時，會跟著備份到您自己的 iCloud。',
-        web && '瀏覽器裡還有：AI 畫過的背景圖，以及離線用的網站程式和字體（不含個人資料）。',
+        web && '瀏覽器裡還有：AI 畫過的背景圖（每張都會保留到您刪除為止），以及離線用的網站程式和字體（不含個人資料）。',
         cloud ? '同意紀錄和「網站有登入功能」的記號：只記在這台裝置，登出後也會留著。' : '同意紀錄：您同意的版本和時間，只記在這台裝置。',
         '備份檔沒有加密，請妥善保管。')),
       section('會連到哪些服務', list(
@@ -45,6 +45,7 @@ export function PRIVACY(login, native = false) {
       native && '這個版本不使用 AI，也不會連到我們的伺服器。',
       cloud && '本服務使用與傳輸從 Google API 取得的資訊時，會遵守 Google API 服務使用者資料政策（https://developers.google.com/terms/api-services-user-data-policy），包括有限使用（Limited Use）要求：不用於廣告、不販售、不訓練 AI，也不供人員閱讀。'),
       section('查看、修改和刪除', list(
+        web && 'AI 畫過的圖片：到「傳過的」可以逐張刪除。',
         '聯絡人和傳過的問候都可以逐筆刪除。刪除聯絡人時，傳過的問候會留著，要另外刪除。',
         `到「設定」可以下載備份、從備份還原${web ? '，或清除 AI 圖片' : ''}。`,
         cloud && '登出：清除這台裝置上的資料和圖片，雲端檔案會保留。',

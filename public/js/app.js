@@ -1,5 +1,5 @@
 import { todayStr, occasionsOn, upcoming, addDays, weekday, hasLunarData, occasionsOfYear } from './holidays.js';
-import { load, uid, exportBackup, importBackup, clearImages, clearLocal, hasLocal, defaults, openStore, onSaveFailed } from './store.js';
+import { load, uid, exportBackup, importBackup, clearImages, imageKeys, parseImageKey, getImage, deleteImage, clearLocal, hasLocal, defaults, openStore, onSaveFailed } from './store.js';
 import { RELATIONS, TONES, WEATHER_OCCASIONS, composeTemplate, fullGreeting, aiGreeting, anyCard } from './greetings.js';
 import { cityWeather, normalizeCity } from './weather.js';
 import { renderCard, aiBackground, canvasBlob, STYLE_GROUPS } from './card.js';
@@ -211,15 +211,16 @@ function avoidList(contact) {
   return state.sent.filter((s) => contact && s.contactId === contact.id).map((s) => s.body);
 }
 
-async function openCard(contact, occasion) {
+// picture：使用已經畫好的圖，不再請 AI 重畫
+async function openCard(contact, occasion, picture = null) {
   const tone = contact ? contact.tone : 'formal';
   occasion = { ...occasion }; // 萬用卡的標題可以改，不要動到原本的資料
-  current = { contact, occasion, tone, body: composeTemplate(occasion, tone, avoidList(contact)), bgBlob: null, variant: Math.floor(Math.random() * Math.max(1, sceneCount(occasion.id))), source: READY };
+  current = { contact, occasion, tone, body: composeTemplate(occasion, tone, avoidList(contact)), bgBlob: picture, variant: Math.floor(Math.random() * Math.max(1, sceneCount(occasion.id))), source: READY };
   renderToday();
   $('#preview').scrollIntoView({ behavior: 'smooth', block: 'start' });
   if (useAI()) {
     if (!themed()) newAIText();
-    newAIImage(false);
+    if (!picture) newAIImage(false);
   }
 }
 
@@ -256,7 +257,7 @@ async function newAIImage(fresh) {
   const c = current;
   setBusy('image', true);
   try {
-    c.bgBlob = await aiBackground(c.occasion, { fresh, style: state.settings.imageStyle || 'watercolor' });
+    c.bgBlob = await aiBackground(c.occasion, { fresh, style: state.settings.imageStyle || 'watercolor', onFull: () => toast('裝置空間不夠，這張圖沒有留下來。可以到「傳過的」刪掉用不到的圖片') });
   } catch (e) {
     aiFailed(e, '插畫');
     if (fresh) { c.bgBlob = null; c.variant++; }
@@ -448,8 +449,16 @@ function contactForm(c) {
 }
 
 // ---------- 傳過的 ----------
-function renderSent() {
-  const view = $('#view'); view.replaceChildren(...notices(true));
+let sentTab = 'text'; // 'text' 問候、'image' AI 圖片
+async function renderSent() {
+  const view = $('#view');
+  const keys = isNative() ? [] : await imageKeys();
+  if (shown !== 'sent') return; // 等的時候已經換頁
+  const tab = (id, text) => el('button', { type: 'button', class: `pill${sentTab === id ? ' dark' : ''}`, 'aria-pressed': String(sentTab === id), onclick: () => { sentTab = id; renderSent(); } }, text);
+  view.replaceChildren(...notices(true), ...(isNative() ? [] : [el('div', { class: 'actions' }, tab('text', `問候（${state.sent.length}）`), tab('image', `AI 圖片（${keys.length}）`))]),
+    sentTab === 'image' && !isNative() ? imageCard(keys) : sentCard());
+}
+function sentCard() {
   const s = el('section', { class: 'card plain' }, el('h2', {}, '傳過的問候'));
   if (!state.sent.length) s.append(el('p', { class: 'muted' }, '傳完問候後按「我傳給某某了，記下來」，就會出現在這裡。同一個人下次會盡量換不同的句子。'));
   s.append(el('ul', { class: 'sent' }, state.sent.map((x) => el('li', {},
@@ -459,7 +468,47 @@ function renderSent() {
       if (!await ask(`要刪除傳給「${x.name}」的這筆問候嗎？刪除後無法復原。`, '刪除')) return;
       state.sent = state.sent.filter((y) => (x.id ? y.id !== x.id : y !== x)); persist(); renderSent(); toast('已刪除');
     } }, '刪除')))));
-  view.append(s);
+  return s;
+}
+
+// AI 畫過的圖，依畫風分組。點開那一組才讀圖片，圖很多時也不會慢
+const STYLE_NAME = Object.fromEntries(STYLE_GROUPS.flatMap(([, opts]) => opts));
+const CARD_NAME = { any: ['萬用卡'], birthday: ['生日卡', '生日快樂'], congrats: ['恭賀卡', '恭喜您'] };
+// 用圖片的場合找回節日：今天就是用今天，不然用下一次的日期
+function occasionById(id) {
+  const today = todayStr();
+  if (WEATHER_OCCASIONS[id]) return { ...WEATHER_OCCASIONS[id], date: today };
+  if (CARD_NAME[id]) return anyCard(today, CARD_NAME[id][1]);
+  return [...occasionsOn(today), ...upcoming(today, 400)].find((o) => o.id === id) || anyCard(today);
+}
+const openStyles = new Set(); // 記住點開了哪些畫風，刪除後重畫時不會收起來
+function imageCard(keys) {
+  const s = el('section', { class: 'card plain doc' }, el('h2', {}, 'AI 畫過的圖片'));
+  if (!keys.length) { s.append(el('p', { class: 'muted' }, '還沒有圖片。做卡片時 AI 畫的每張圖，都會依畫風留在這裡。')); return s; }
+  s.append(el('p', { class: 'muted small' }, account.mode === 'guest' ? '您還沒登入，這些圖片關掉網頁就會消失。' : '每張都會留在這台裝置，用不到的可以自己刪除。'));
+  const groups = new Map();
+  for (const k of keys.map(parseImageKey)) groups.set(k.style, [...(groups.get(k.style) || []), k]);
+  if (![...groups.keys()].some((g) => openStyles.has(g))) openStyles.add([...groups.keys()][0]);
+  for (const [style, items] of groups) {
+    const list = el('ul', { class: 'pics' });
+    const fillList = () => { if (!list.childElementCount) list.append(...items.map(picItem)); };
+    if (openStyles.has(style)) fillList();
+    s.append(el('details', { open: openStyles.has(style), ontoggle: (e) => { if (e.currentTarget.open) { openStyles.add(style); fillList(); } else openStyles.delete(style); } },
+      el('summary', {}, `${STYLE_NAME[style] || style}（${items.length}）`), list));
+  }
+  return s;
+}
+function picItem({ key, occasion: id, at }) {
+  const o = occasionById(id), name = CARD_NAME[id]?.[0] || o.name, img = el('img', { alt: `${name}的 AI 圖片`, width: 160, height: 200 });
+  const blob = getImage(key).then((b) => { if (b) { img.onload = img.onerror = () => URL.revokeObjectURL(img.src); img.src = URL.createObjectURL(b); } return b; });
+  return el('li', {}, img, el('b', {}, name), el('small', { class: 'muted' }, at ? fmtDate(todayStr(new Date(at))) : '之前畫的'),
+    el('div', { class: 'actions' },
+      el('button', { class: 'pill primary', 'aria-label': `用這張圖做${name}`, onclick: async () => { const b = await blob; if (!b) { toast('這張圖讀不到了'); return; } go('today'); openCard(null, o, b); } }, '做卡片'),
+      el('button', { class: 'pill ghost', 'aria-label': `刪除這張${name}圖片`, onclick: async () => {
+        if (!await ask('要刪除這張圖片嗎？刪除後無法復原。', '刪除')) return;
+        try { await deleteImage(key); toast('已刪除'); } catch { toast('沒有刪除成功，請再試一次'); }
+        renderSent();
+      } }, '刪除')));
 }
 
 // ---------- 帳號 ----------
@@ -570,7 +619,8 @@ function renderSettings() {
         account.mode === 'error' ? null : el('label', { class: 'pill' }, '從備份還原', el('input', { type: 'file', accept: 'application/json', hidden: true, onchange: async (e) => {
           try { Object.assign(state, importBackup(await e.target.files[0].text())); persist(); toast('已還原'); renderSettings(); } catch (err) { toast(err.message || '還原失敗'); }
         } })),
-        el('button', { class: 'pill ghost', onclick: async () => { await clearImages(); toast('已清除存起來的 AI 圖片'); } }, '清除存起來的圖片'))),
+        el('button', { class: 'pill ghost', onclick: async () => { if (await ask('要刪除 AI 畫過的所有圖片嗎？刪除後無法復原。', '全部刪除')) { await clearImages(); toast('已清除 AI 畫過的圖片'); } } }, '清除 AI 圖片')),
+      el('p', { class: 'muted small' }, account.mode === 'guest' ? 'AI 畫的圖要登入後才會留在這台裝置。' : 'AI 畫的圖會留在這台裝置，可以到「傳過的 → AI 圖片」挑回來用或逐張刪除。')),
     el('section', { class: 'card plain' }, el('h2', {}, '關於'),
       el('div', { class: 'actions' },
         el('button', { class: 'pill', onclick: renderPrivacy }, '隱私權政策'),

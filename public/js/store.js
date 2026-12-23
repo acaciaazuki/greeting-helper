@@ -55,7 +55,7 @@ export function importBackup(text) {
   };
 }
 
-// ---------- 圖片快取（同一個節日重複使用，不用每次重畫）----------
+// ---------- AI 畫過的圖：每張都留著，在「傳過的」依畫風整理，由使用者自己刪除 ----------
 function db() {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open('greeting-helper-images', 1);
@@ -69,25 +69,32 @@ function db() {
 let memory = null;
 export const useMemoryImages = (on) => { memory = on ? new Map() : null; };
 
-export async function getImage(key) {
-  if (memory) return memory.get(key) || null;
+// 編號是「場合-年-畫風#時間」；沒有時間的是以前版本存的，當成最舊
+export const parseImageKey = (key) => { const [name, at] = key.split('#'), [occasion, year, ...style] = name.split('-'); return { key, occasion, year, style: style.join('-'), at: Number(at || 0) }; };
+const madeAt = (key) => Number(key.split('#')[1] || 0);
+const inDb = async (mode, job) => {
   const d = await db();
-  return new Promise((resolve) => {
-    const r = d.transaction('images').objectStore('images').get(key);
-    r.onsuccess = () => resolve(r.result || null);
-    r.onerror = () => resolve(null);
-  });
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = d.transaction('images', mode), r = job(tx.objectStore('images'));
+      tx.oncomplete = () => resolve(r?.result); tx.onerror = tx.onabort = () => reject(tx.error);
+    });
+  } finally { d.close(); }
+};
+// 開頭符合的圖片編號，新的在前。讀不到就當成沒有
+export async function imageKeys(prefix = '') {
+  const all = memory ? [...memory.keys()] : await inDb('readonly', (s) => s.getAllKeys()).catch(() => []);
+  return all.filter((k) => k.startsWith(prefix)).sort((a, b) => madeAt(b) - madeAt(a));
 }
-
-export async function putImage(key, blob) {
+export const getImage = async (key) => (memory ? memory.get(key) : await inDb('readonly', (s) => s.get(key)).catch(() => null)) || null;
+// 多存一張，不會蓋掉之前的。回傳 false 表示空間不夠、沒有存成（圖片照樣可以用）
+export async function addImage(name, blob) {
+  const key = `${name}#${Date.now()}`;
   if (memory) { memory.set(key, blob); return true; }
-  const d = await db();
-  return new Promise((resolve) => {
-    const tx = d.transaction('images', 'readwrite');
-    tx.objectStore('images').put(blob, key);
-    tx.oncomplete = () => resolve(true);
-    tx.onerror = () => resolve(false);
-  });
+  try { await inDb('readwrite', (s) => { s.put(blob, key); }); return true; } catch { return false; }
+}
+export async function deleteImage(key) {
+  if (memory) memory.delete(key); else await inDb('readwrite', (s) => { s.delete(key); });
 }
 
 export async function clearImages() {
