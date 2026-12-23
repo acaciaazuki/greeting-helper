@@ -2,6 +2,8 @@
 {
   "name": "greeting-helper",
   "main": "src/worker.js",
+  // 每次部署前先跑檢查，沒通過就不會上線（正式網站維持舊版）
+  "build": { "command": "node tests/run.mjs" },
   "compatibility_date": "2026-12-01",
   // 開啟 workers.dev 網址
   "workers_dev": true,

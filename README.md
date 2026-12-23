@@ -60,6 +60,8 @@
 ## 測試
 
 ```sh
+node tests/run.mjs             # 一次跑完下面全部
+node tests/legal.test.mjs      # 隱私權政策和授權清單有沒有跟上程式
 node tests/holidays.test.mjs   # 節日和節氣日期
 node tests/account.test.mjs    # 登入、存檔、衝突和登出
 node tests/library.test.mjs    # 問候語是否齊全、插畫主角和畫風有沒有重複、離線清單和檔案指紋是否正確、政策改了有沒有更新日期
@@ -72,7 +74,7 @@ node tests/device.test.mjs     # iOS 檔案儲存、安裝方式
 
 部署切換時，使用者可能短暫拿到新舊混合的檔案。`index.html` 開頭的程式會核對指紋，不一致或打不開時自動重新載入，最多 6 次（約 45 秒）；還是打不開就顯示提示和「重新整理」按鈕。沒有網路時和 iOS App 裡不檢查。
 
-推送到 `main` 後，Cloudflare 會自動部署。第一次設定的步驟：
+推送到 `main` 後，Cloudflare 會先執行 `node tests/run.mjs`，通過才會自動部署；沒通過時正式網站維持舊版。第一次設定的步驟：
 
 1. Cloudflare 後台 → Workers & Pages → 建立應用程式 → 匯入存放庫，選 `greeting-helper`。
 2. 建置指令留空，部署指令用 `npx wrangler deploy`。
