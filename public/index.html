@@ -6,6 +6,58 @@
   <meta name="theme-color" content="#F4F1EC">
   <meta name="description" content="記得逢年過節、節氣和天氣變化時要問候誰，並做出可以直接傳送的問候卡。">
   <title>問候小幫手</title>
+  <script>
+    // 網站剛更新的一小段時間，可能同時拿到新舊檔案。發現時自動重新載入，最多 6 次。
+    // 寫在這裡而不是另一個檔案，才不會連它自己也拿到舊的。重試次數放在 history.state，不另外存資料
+    (() => {
+      const FILES = {"css/style.css":"d65377bc10","js/account.js":"9c86bbe406","js/app.js":"3bea455711","js/card.js":"f00c05b7e3","js/consent.js":"d95954d667","js/device.js":"49b14aff83","js/fonts.js":"3b0b5fe5e5","js/greetings.js":"fbef111c9f","js/holidays.js":"27230f6ac1","js/icons.js":"b6246ea2ed","js/ics.js":"0be2132c61","js/legal.js":"e76b314e10","js/library.js":"7248719e2b","js/lunar.js":"77fda99d21","js/pwa.js":"218568a0be","js/scenes.js":"ce30bc9deb","js/store.js":"8172417cfe","js/styles.js":"88172952c2","js/weather.js":"52f4dd45d2"}; // 由 tests/stamp.mjs 產生
+      const WAIT = [1, 2, 4, 8, 15, 15]; // 每次重新載入前等幾秒
+      if (!location.protocol.startsWith('http')) return; // iOS App 的檔案本來就在手機裡
+      const tried = history.state?.tried || 0;
+      let handled = false;
+      const cover = (text, button) => {
+        const box = document.createElement('div');
+        box.id = 'updating'; box.setAttribute('role', 'alert');
+        box.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;gap:16px;align-items:center;justify-content:center;padding:24px;text-align:center;background:#F4F1EC;color:#4A4540;font:17px/1.7 sans-serif';
+        box.append(text);
+        if (button) {
+          const b = document.createElement('button');
+          b.textContent = '重新整理'; b.style.cssText = 'padding:10px 22px;border:0;border-radius:999px;background:#5F7059;color:#fff;font:inherit;cursor:pointer';
+          b.onclick = () => { history.replaceState(null, ''); location.reload(); };
+          box.append(b);
+        }
+        document.documentElement.append(box);
+      };
+      const again = (broken) => {
+        if (handled || !navigator.onLine) return; // 沒有網路時重新載入也沒用
+        handled = true;
+        if (tried < WAIT.length) {
+          cover('網站剛更新，正在載入新版，請稍候…');
+          setTimeout(() => { history.replaceState({ tried: tried + 1 }, ''); location.reload(); }, WAIT[tried] * 1000);
+        } else if (broken) cover('網站暫時打不開，請過幾分鐘再試一次。', true); // 還能用的話就不擋住使用者
+      };
+      // 檔案缺少或接不起來，網頁會打不開
+      const onError = (e) => {
+        const t = e.target;
+        if (t?.tagName === 'SCRIPT' || (t?.tagName === 'LINK' && t.rel === 'stylesheet') || e.error instanceof SyntaxError) again(true);
+      };
+      addEventListener('error', onError, true);
+      // 打得開也要核對內容。force-cache 是讀剛才載入的那一份，不會重新下載
+      addEventListener('load', async () => {
+        if (handled || !globalThis.crypto?.subtle) return;
+        try {
+          const same = await Promise.all(Object.entries(FILES).map(async ([path, want]) => {
+            const res = await fetch(path, { cache: 'force-cache' });
+            const sum = new Uint8Array(await crypto.subtle.digest('SHA-256', await res.arrayBuffer()));
+            return [...sum].map((n) => n.toString(16).padStart(2, '0')).join('').startsWith(want);
+          }));
+          if (!same.every(Boolean)) { again(false); return; }
+        } catch { return; } // 網路斷斷續續，沒辦法核對
+        removeEventListener('error', onError, true);
+        if (tried) history.replaceState(null, '');
+      });
+    })();
+  </script>
   <link rel="stylesheet" href="css/style.css">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">

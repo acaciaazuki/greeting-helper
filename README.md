@@ -10,7 +10,7 @@
 - **天氣提醒**：寒流、下雨、高溫、強風時提醒；也可以自己挑大晴天、陰天等天氣做卡片。
 - **月曆**：國曆加台灣農曆（2026–2050 年），點任何一天就能做卡片，或下載行事曆檔（.ics）。
 - **萬用卡**：什麼場合都適合，標題可以選「謝謝您」、「加油」等，也可以自己打；生日和恭賀有專屬的問候語和插畫。
-- **問候語**：AI 可以每次寫新的；額度用完或沒連上時，改用事先寫好的 366 句。
+- **問候語**：AI 可以每次寫新的；額度用完或沒連上時，改用事先寫好的 366 句。只有 AI 寫的句子會在預覽註明。
 - **圖片**：AI 可以畫 34 種畫風；沒有 AI 時用內建的 145 張插畫，主角都不重複，可套 10 種畫風。AI 畫過的圖每張都留在裝置裡，在「傳過的 → AI 圖片」依畫風整理（手機用小縮圖列表），可以拿來做卡片或刪除；不會自動清理，空間不夠時會提醒。
 - **Google 登入**：聯絡人、紀錄和設定存在使用者自己的 Google 帳號，換裝置也能用；登出後這台裝置不留資料。沒登入也能做卡片。
 - **手機和電腦版面**：手機是單欄；視窗寬 900px 以上時，首頁變成兩欄，月曆在右下。
@@ -55,18 +55,22 @@
 | `public/js/legal.js`、`public/js/consent.js` | 隱私權政策和第三方授權清單、同意跳窗 |
 | `src/worker.js`、`src/shared.js` | Cloudflare 小伺服器：`/api/greeting`、`/api/image`、`/api/health`、`/api/me`、`/api/data`、`/api/auth/*` |
 | `wrangler.jsonc` | Cloudflare Workers 設定 |
-| `tests/` | 自動檢查 |
+| `tests/` | 自動檢查；`tests/stamp.mjs` 用來更新檔案指紋 |
 
 ## 測試
 
 ```sh
 node tests/holidays.test.mjs   # 節日和節氣日期
 node tests/account.test.mjs    # 登入、存檔、衝突和登出
-node tests/library.test.mjs    # 問候語是否齊全、插畫主角和畫風有沒有重複、離線清單是否齊全、政策改了有沒有更新日期
+node tests/library.test.mjs    # 問候語是否齊全、插畫主角和畫風有沒有重複、離線清單和檔案指紋是否正確、政策改了有沒有更新日期
 node tests/device.test.mjs     # iOS 檔案儲存、安裝方式
 ```
 
+改過 `public/js/` 或 `public/css/` 之後，先執行 `node tests/stamp.mjs`，把每個檔案的指紋寫進 `public/index.html`；忘記時 `library.test.mjs` 會提醒。
+
 ## 上線
+
+部署切換時，使用者可能短暫拿到新舊混合的檔案。`index.html` 開頭的程式會核對指紋，不一致或打不開時自動重新載入，最多 6 次（約 45 秒）；還是打不開就顯示提示和「重新整理」按鈕。沒有網路時和 iOS App 裡不檢查。
 
 推送到 `main` 後，Cloudflare 會自動部署。第一次設定的步驟：
 
@@ -86,7 +90,7 @@ node tests/device.test.mjs     # iOS 檔案儲存、安裝方式
 
 更換 `GOOGLE_CLIENT_SECRET` 後，所有人都要重新登入，資料不受影響。
 
-要換 AI 模型，可以在 Cloudflare 設定環境變數 `TEXT_MODEL`、`IMAGE_MODEL`、`CHECK_MODEL`。免費方案每天有固定的 AI 額度，用完後網站會自動改用內建內容。
+要換 AI 模型，可以在 Cloudflare 設定環境變數 `TEXT_MODEL`、`IMAGE_MODEL`、`CHECK_MODEL`。免費方案每天有固定的 AI 額度，所有使用者共用，用完後網站會自動改用內建內容，並在「換一張圖」旁邊顯示恢復時間（台灣時間早上 8 點）。
 
 ## iOS App
 
