@@ -5,6 +5,7 @@ import { cityWeather, normalizeCity } from './weather.js';
 import { renderCard, aiBackground, canvasBlob, STYLE_GROUPS } from './card.js';
 import { sceneCount, autoStyle } from './scenes.js';
 import { ART_STYLES } from './styles.js';
+import { INK_FLOWERS, isInkFlower } from './inkflowers.js';
 import { THEMES } from './library.js';
 import { lunarOf, LUNAR_MIN, LUNAR_MAX } from './lunar.js';
 import { fontsFor, pickFont } from './fonts.js';
@@ -281,14 +282,20 @@ async function newAIText() {
   if (current === c) renderPreview();
 }
 
+// 選了寫意彩墨（梅蘭竹菊）就用內建的畫，不請 AI 畫
+const flower = () => (isInkFlower(state.settings.flower) ? state.settings.flower : '');
+let imageNo = 0; // 等 AI 畫圖時又換了畫風，舊的圖就不用
 async function newAIImage(fresh) {
-  if (!current) return;
-  const c = current;
+  if (!current || flower()) return;
+  const c = current, no = ++imageNo;
   setBusy('image', true);
   try {
-    c.bgBlob = await aiBackground(c.occasion, { fresh, style: state.settings.imageStyle || 'watercolor', onFull: () => toast(t`裝置空間不夠，這張圖沒有留下來。可以到「傳過的」刪掉用不到的圖片`) });
+    const picture = await aiBackground(c.occasion, { fresh, style: state.settings.imageStyle || 'watercolor', onFull: () => toast(t`裝置空間不夠，這張圖沒有留下來。可以到「傳過的」刪掉用不到的圖片`) });
+    if (no !== imageNo) return;
+    c.bgBlob = picture;
     if (fresh) emptyUntil = 0; // 真的畫出新圖，代表額度恢復了
   } catch (e) {
+    if (no !== imageNo) return;
     aiFailed(e, t`插畫`);
     if (fresh) { c.bgBlob = null; c.variant++; }
   }
@@ -323,7 +330,7 @@ function changeText() {
   return renderPreview();
 }
 function changeImage() {
-  if (useAI()) return newAIImage(true);
+  if (useAI() && !flower()) return newAIImage(true);
   current.bgBlob = null; current.variant++;
   return renderPreview();
 }
@@ -375,13 +382,14 @@ async function renderPreview() {
       el('button', { class: 'pill', onclick: changeImage }, t`換一張圖`),
       quotaNote() ? el('span', { class: 'quota', role: 'status' }, quotaNote()) : '',
       useAI() ? el('label', { class: 'stylepick' }, t`畫風`,
-        el('select', { 'aria-label': t`畫風`, onchange: (e) => { state.settings.imageStyle = e.target.value; persist(); newAIImage(false); } },
+        el('select', { 'aria-label': t`畫風`, onchange: (e) => pickStyle('imageStyle', e.target.value) },
+          flowerGroup(),
           STYLE_GROUPS.map(([g, opts]) => el('optgroup', { label: tr(g) },
-            opts.map(([v, name]) => el('option', { value: v, selected: v === (state.settings.imageStyle || 'watercolor') }, tr(name)))))))
+            opts.map(([v, name]) => el('option', { value: v, selected: !flower() && v === (state.settings.imageStyle || 'watercolor') }, tr(name)))))))
         : el('label', { class: 'stylepick' }, t`畫風`,
-          el('select', { 'aria-label': t`畫風`, onchange: (e) => { state.settings.artStyle = e.target.value; persist(); current.bgBlob = null; renderPreview(); } },
+          el('select', { 'aria-label': t`畫風`, onchange: (e) => pickStyle('artStyle', e.target.value) },
             [['auto', t`自動搭配（${tr(ART_STYLES.find(([v]) => v === autoStyle(occasion.id, current.variant % sceneCount(occasion.id)))[1])}）`], ...ART_STYLES]
-              .map(([v, name]) => el('option', { value: v, selected: v === (state.settings.artStyle || 'auto') }, tr(name))))),
+              .map(([v, name]) => el('option', { value: v, selected: !flower() && v === (state.settings.artStyle || 'auto') }, tr(name))), flowerGroup())),
       el('button', { class: 'pill', onclick: saveImage }, t`存成圖片`),
       el('button', { class: 'pill', onclick: copyText }, t`複製文字`),
       el('button', { class: 'pill dark', onclick: share }, t`分享`)),
@@ -391,11 +399,21 @@ async function renderPreview() {
   await drawCurrent(canvas);
 }
 
+// 畫風選單最後（或最前）的「寫意彩墨」：AI 有沒有開都能選
+const flowerGroup = () => el('optgroup', { label: t`寫意彩墨` }, INK_FLOWERS.map(([v, name]) => el('option', { value: v, selected: v === flower() }, tr(name))));
+function pickStyle(key, v) {
+  if (isInkFlower(v)) { state.settings.flower = v; imageNo++; setBusy('image', false); } else { state.settings.flower = ''; state.settings[key] = v; }
+  persist();
+  if (key === 'imageStyle' && !flower()) return newAIImage(false);
+  current.bgBlob = null;
+  return renderPreview();
+}
+
 let drawNo = 0;
 function drawCurrent(canvas) {
   if (!current) return null;
   const no = ++drawNo;
-  return renderCard(canvas, { ...current.occasion, wish: tr(current.occasion.wish || current.occasion.name) }, { background: current.bgBlob, subtitle: cardDate(), message: finalText(), signature: state.settings.signature || '', variant: current.variant, artStyle: state.settings.artStyle || 'auto', font: myFont(), stale: () => no !== drawNo });
+  return renderCard(canvas, { ...current.occasion, wish: tr(current.occasion.wish || current.occasion.name) }, { background: current.bgBlob, subtitle: cardDate(), message: finalText(), signature: state.settings.signature || '', variant: current.variant, artStyle: flower() || state.settings.artStyle || 'auto', font: myFont(), stale: () => no !== drawNo });
 }
 
 // 日文卡片用日文字體，另外記住，換回中文時還是原本選的字體

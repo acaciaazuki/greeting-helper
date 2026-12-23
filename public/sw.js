@@ -5,8 +5,8 @@ const APP = 'greeting-helper-app', FONTS = 'greeting-helper-fonts';
 // 開啟網站需要的檔案。新增檔案時要加進來，tests/library.test.mjs 會檢查
 const SHELL = [
   '/', '/privacy', '/css/style.css', '/manifest.webmanifest',
-  '/js/account.js', '/js/app.js', '/js/card.js', '/js/consent.js', '/js/device.js', '/js/fonts.js', '/js/greetings.js', '/js/holidays.js', '/js/i18n.js', '/js/icons.js', '/js/ics.js',
-  '/js/legal.js', '/js/library.js', '/js/library-intl.js', '/js/lunar.js', '/js/pwa.js', '/js/scenes.js', '/js/store.js', '/js/styles.js', '/js/texts.js', '/js/texts-legal.js', '/js/weather.js',
+  '/js/account.js', '/js/app.js', '/js/card.js', '/js/consent.js', '/js/device.js', '/js/fonts.js', '/js/greetings.js', '/js/holidays.js', '/js/i18n.js', '/js/icons.js', '/js/inkflowers.js', '/js/ics.js',
+  '/js/legal.js', '/js/library.js', '/js/library-intl.js', '/js/lunar.js', '/js/pwa.js', '/js/scenes.js', '/js/scenes-more.js', '/js/store.js', '/js/styles.js', '/js/texts.js', '/js/texts-legal.js', '/js/weather.js',
   '/icons/icon.svg', '/icons/icon-180.png', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/maskable-512.png',
 ];
 const good = (res) => res.ok && res.type === 'basic' && !res.redirected;

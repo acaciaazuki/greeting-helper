@@ -8,7 +8,7 @@ const clamp = (v) => (v < 0 ? 0 : v > 255 ? 255 : v);
 const make = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
 // 平滑的雜訊圖（0–1），用來做水彩暈染和紙張不平整的感覺
-function noise(w, h, cell, r) {
+export function noise(w, h, cell, r) {
   const gw = Math.ceil(w / cell) + 2, gh = Math.ceil(h / cell) + 2, g = new Float32Array(gw * gh);
   for (let i = 0; i < g.length; i++) g[i] = r();
   const out = new Float32Array(w * h);
@@ -32,13 +32,13 @@ function edges(d, w, h, s = 1) {
   }
   return E;
 }
-function blurred(cv, k) { // 縮小再放大：又快又柔
+export function blurred(cv, k) { // 縮小再放大：又快又柔
   const t = make(Math.max(1, cv.width / k | 0), Math.max(1, cv.height / k | 0)), c = t.getContext('2d');
   c.imageSmoothingQuality = 'high'; c.drawImage(cv, 0, 0, t.width, t.height);
   const o = make(cv.width, cv.height), q = o.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(t, 0, 0, cv.width, cv.height);
   return o;
 }
-const pixels = (cv) => cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, cv.width, cv.height);
+export const pixels = (cv) => cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, cv.width, cv.height);
 
 const FX = {
   watercolor(cv, r) {

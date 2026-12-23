@@ -11,6 +11,7 @@ const { linesIn } = await import('../public/js/library-intl.js');
 const { occasionsOfYear } = await import('../public/js/holidays.js');
 const { THEMES } = await import('../public/js/library.js');
 const { FONTS } = await import('../public/js/fonts.js');
+const { INK_FLOWERS } = await import('../public/js/inkflowers.js');
 const { ART_STYLES } = await import('../public/js/styles.js');
 const { STYLE_GROUPS, wrapText } = await import('../public/js/card.js');
 const { greetingMessages, LANGS: SERVER_LANGS } = await import('../src/shared.js');
@@ -45,7 +46,7 @@ assert.ok(count > 200, '沒有抓到程式裡的文字');
 // 2. app.js 沒有加 t 的中文，只能是下面這些清單，而且清單裡的字也要有翻譯
 const app = read('public/js/app.js').replace(/\/\/.*$/gm, '').replace(/\/\*.*?\*\//g, '');
 for (const [, s] of app.matchAll(/'([^'\n]*[\u4e00-\u9fff][^'\n]*)'/g)) if (!s.includes('`') && !['日一二三四五六', '事先寫好', '語言（Language）'].includes(s)) need(s);
-for (const s of [...'日一二三四五六', ...Object.values(SIZES), ...Object.values(THEMES_UI), ...RELATIONS, ...Object.values(TONES), ...THEMES.map((x) => x.title), ...ART_STYLES.map((x) => x[1]),
+for (const s of [...'日一二三四五六', ...Object.values(SIZES), ...Object.values(THEMES_UI), ...RELATIONS, ...Object.values(TONES), ...THEMES.map((x) => x.title), ...ART_STYLES.map((x) => x[1]), ...INK_FLOWERS.map((x) => x[1]),
   ...STYLE_GROUPS.flatMap(([g, o]) => [g, ...o.map((x) => x[1])]), ...FONTS.flatMap((f) => [f[1], f[3]]), ...[...read('public/js/weather.js').matchAll(/(\S\S): \[\d/g)].map((m) => m[1])]) need(s);
 const all = [...occasionsOfYear(2027), ...Object.values(WEATHER_OCCASIONS), anyCard('2027-01-02')];
 for (const o of all) { need(o.name); need(o.wish); }

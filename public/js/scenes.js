@@ -1,6 +1,8 @@
 // Claude 事先畫好的插畫：用畫布即時畫出來，不用連網、不花 AI 額度。
-// 每個場合有好幾種畫面，每張圖的主角在整套裡只出現一次；按「換一張圖」會輪流換。主角放在中間（y 380–1020），上下留給文字。
+// 第二批在 scenes-more.js，梅蘭竹菊在 inkflowers.js。每個場合有好幾種畫面，每張圖的主角在整套裡只出現一次；按「換一張圖」會輪流換。主角放在中間（y 380–1020），上下留給文字。
 import { ART_STYLES, applyStyle, drawPaperLayer } from './styles.js';
+import { moreScenes } from './scenes-more.js';
+import { isInkFlower, inkCount, paintInkFlower } from './inkflowers.js';
 
 const W = 1080, H = 1350, TAU = Math.PI * 2;
 
@@ -285,8 +287,8 @@ const houseKey = (c) => { c.lineWidth = 36; c.strokeStyle = '#DDB057'; c.beginPa
 // 小工具：把物件放到指定位置
 // 只有這幾個物件要用亂數；其他物件的第二個參數是顏色，不能把亂數傳進去
 const RANDOM = new Set([xmas, bareTree, wreath, bigLeaf, egg, teaBasket, cicada, haystack, ginkgo1, hotspring, globe, tyTray, dandelion, popper]);
-const put = (x, y, s, fn, ...a) => (c, r) => at(c, x, y, s, () => fn(c, ...(RANDOM.has(fn) ? [r] : a)));
-const many = (list, fn) => (c, r) => list.forEach(([x, y, s, ...a]) => at(c, x, y, s, () => fn(c, ...(RANDOM.has(fn) ? [r] : a))));
+const put = (x, y, s, fn, ...a) => (c, r) => at(c, x, y, s, () => fn(c, ...(RANDOM.has(fn) || (fn.length === 2 && !a.length) ? [r] : a)));
+const many = (list, fn) => (c, r) => list.forEach(([x, y, s, ...a]) => at(c, x, y, s, () => fn(c, ...(RANDOM.has(fn) || (fn.length === 2 && !a.length) ? [r] : a))));
 const village = many([[250, 960, 0.8], [540, 1010, 1.15, '#C5A693', '#7F6D66'], [850, 960, 0.85, '#B8A69A', '#8B7A72']], house);
 
 const S = {
@@ -362,10 +364,15 @@ const S = {
   ],
 };
 
+// 第二批插畫接在後面
+const EXTRA = moreScenes({ dot, oval, poly, path, rect, at, glow, lin, sky, hills, sunAt, moon, stars, clouds, water, table, snowfall, rainfall, petals, leavesFall, fireflies, leaf, star, steam, blossom, mum, cup, gift, put, confetti, rays, GREEN, SNOW, GOLD, NIGHTH });
+for (const [id, list] of Object.entries(EXTRA)) S[id].push(...list);
+
 export const sceneCount = (id) => (S[id] || []).length;
 // 沒指定畫風時，每張圖自動搭配一種，同一個場合裡不會重複
 // 有些主角配到的畫風不好看（例如大晴天配水墨會灰灰的），在這裡個別指定
-const BEST = { any1: 'paper', sunny0: 'oil', sunny3: 'pixel', rain2: 'oil', hot2: 'pixel', chunjie0: 'paper', chunjie1: 'oil', yuanxiao2: 'watercolor', chongyang2: 'ink', chunfen1: 'watercolor', guyu0: 'watercolor', xiaoman1: 'crayon', qiufen0: 'watercolor', hanlu1: 'watercolor', birthday3: 'watercolor', birthday6: 'pixel', congrats4: 'watercolor' };
+const BEST = { any1: 'paper', sunny0: 'oil', sunny3: 'pixel', rain2: 'oil', hot2: 'pixel', chunjie0: 'paper', chunjie1: 'oil', yuanxiao2: 'watercolor', chongyang2: 'ink', chunfen1: 'watercolor', guyu0: 'watercolor', xiaoman1: 'crayon', qiufen0: 'watercolor', hanlu1: 'watercolor', birthday3: 'watercolor', birthday6: 'pixel', congrats4: 'watercolor',
+  newyear3: 'paper', chuxi3: 'paper', chunjie4: 'watercolor', qixi3: 'flat', xiaohan2: 'crayon', xiaohan3: 'flat', xiaoman2: 'watercolor', shuangjiang2: 'watercolor', lidong2: 'flat', lidong3: 'knit', hot5: 'watercolor', bailu2: 'paper', lichun2: 'flat', yushui3: 'paper', dashu3: 'paper', daxue2: 'flat', cold4: 'flat', mother4: 'paper', labor4: 'paper', xiazhi3: 'watercolor', duanwu3: 'watercolor', hanlu2: 'paper', guyu3: 'paper', chongyang3: 'crayon', dongzhi3: 'crayon', chunfen3: 'paper', xiaoman3: 'flat', birthday9: 'riso', birthday8: 'ink', congrats9: 'ink', sunny7: 'paper', sunny6: 'riso', rain6: 'riso' };
 export const autoStyle = (id, v) => BEST[id + v] || ART_STYLES[((Object.keys(S).indexOf(id) * 3 + v * 7) % ART_STYLES.length)][0];
 
 // 紙張紋理：讓畫面有一點手繪的顆粒感
@@ -373,10 +380,24 @@ function paper(ctx, r) {
   for (let i = 0; i < 5200; i++) { ctx.fillStyle = r() < 0.5 ? 'rgba(255,255,255,.10)' : 'rgba(80,60,50,.05)'; ctx.fillRect(r() * W, r() * H, 1 + r() * 3, 1 + r() * 3); }
 }
 
+// 梅蘭竹菊：什麼場合都能用，按「換一張圖」會在同一種花的 4 張裡輪流換
+function drawInkFlower(ctx, style, variant) {
+  const n = inkCount(style), v = ((variant % n) + n) % n, key = `${style}-${v}`;
+  let cv = cache.get(key);
+  if (!cv) {
+    cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    paintInkFlower(cv.getContext('2d', { willReadFrequently: true }), style, v, rng(hash(key)));
+    cache.clear(); cache.set(key, cv);
+  }
+  ctx.drawImage(cv, 0, 0);
+  return true;
+}
+
 const cache = new Map(); // 只留最近一張，打字改字時不用整張重畫
 export function paintScene(ctx, id, variant = 0, style = 'auto') {
   const list = S[id];
   if (!list) return false;
+  if (isInkFlower(style)) return drawInkFlower(ctx, style, variant);
   const v = ((variant % list.length) + list.length) % list.length;
   if (!ART_STYLES.some(([k]) => k === style)) style = autoStyle(id, v);
   const key = `${id}-${v}-${style}`;
