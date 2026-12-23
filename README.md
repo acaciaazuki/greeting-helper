@@ -68,6 +68,8 @@ node tests/device.test.mjs     # iOS 檔案儲存、安裝方式
 1. Cloudflare 後台 → Workers & Pages → 建立應用程式 → 匯入存放庫，選 `greeting-helper`。
 2. 建置指令留空，部署指令用 `npx wrangler deploy`。
 
+其他分支推送後會自動產生預覽網址，設定在 `wrangler.jsonc` 的 `previews`；正式網站新增綁定時，這裡也要一起加。預覽網址沒有設定登入密鑰時，登入按鈕會隱藏。
+
 ### 開啟 Google 登入
 
 沒有設定下面兩個值時，登入按鈕會自動隱藏，網站照舊運作。

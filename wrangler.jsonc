@@ -12,5 +12,7 @@
     "run_worker_first": ["/api/*"]
   },
   // 接上 Cloudflare 的 AI（免費方案每天有固定額度，用完只會當天停用，不會收費）
-  "ai": { "binding": "AI" }
+  "ai": { "binding": "AI" },
+  // 預覽網址（main 以外的分支）用的設定，不會自動沿用上面的，要另外寫
+  "previews": { "ai": { "binding": "AI" } }
 }
