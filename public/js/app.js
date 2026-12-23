@@ -614,7 +614,7 @@ function renderSettings() {
     el('section', { class: 'card oat' }, el('h2', {}, 'AI'),
       el('p', { class: aiReady ? '' : 'muted' }, aiReady ? 'AI 已連上。免費額度用完時，會自動改用事先準備好的問候語和插畫。' : 'AI 還沒連上，現在用事先準備好的問候語和插畫。'),
       el('label', { class: 'inline' }, el('input', { type: 'checkbox', checked: state.settings.useAI, onchange: (e) => { state.settings.useAI = e.target.checked; persist(); } }), '用 AI 寫問候語和畫背景'),
-      el('p', { class: 'muted small' }, '送給 AI 的只有「哪個節日或天氣、對方是什麼關係、正式或輕鬆」，不會送出名字、城市或任何聯絡人資料。')),
+      el('p', { class: 'muted small' }, '送給 AI 的只有「哪個節日或天氣、對方是什麼關係、用什麼語氣」，不會送出名字、城市或任何聯絡人資料。')),
     el('section', { class: 'card oat' }, el('h2', {}, '署名'),
       el('label', {}, '每張問候卡都會印上這個署名', el('input', { value: state.settings.signature || '', maxlength: 30, placeholder: '例如 小麒、行銷部 王小明', oninput: (e) => { state.settings.signature = e.target.value; persist(); } }))),
     el('section', { class: 'card oat' }, el('h2', {}, '卡片字體'), fontPicker(() => $('#install')?.replaceWith(installCard())),

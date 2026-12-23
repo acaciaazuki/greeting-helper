@@ -1,21 +1,24 @@
 import assert from 'node:assert/strict';
 import { LIBRARY, THEMES } from '../public/js/library.js';
 import { sceneCount, autoStyle } from '../public/js/scenes.js';
-import { composeTemplate, anyCard, WEATHER_OCCASIONS } from '../public/js/greetings.js';
+import { composeTemplate, anyCard, TONES, WEATHER_OCCASIONS } from '../public/js/greetings.js';
 import { occasionsOfYear } from '../public/js/holidays.js';
-import { OCCASIONS } from '../src/shared.js';
+import { OCCASIONS, TONES as SERVER_TONES } from '../src/shared.js';
 const all = [...occasionsOfYear(2027), ...Object.values(WEATHER_OCCASIONS), anyCard('2027-01-01'), anyCard('2027-01-01', '生日快樂'), anyCard('2027-01-01', '恭喜您')];
 const seen = new Set();
 for (const o of all) { const st = Array.from({ length: sceneCount(o.id) }, (_, v) => autoStyle(o.id, v)); assert.equal(new Set(st).size, st.length, `同一場合畫風重複 ${o.id}`); }
 for (const o of all) { assert.ok(OCCASIONS[o.id], o.id); assert.ok(LIBRARY[o.id], `沒有問候語 ${o.id}`); assert.ok(sceneCount(o.id) >= 2, `插畫不夠 ${o.id}`); }
-for (const [id, v] of Object.entries(LIBRARY)) for (const t of [...v.f, ...v.c]) {
+for (const [id, v] of Object.entries(LIBRARY)) for (const t of [...v.f, ...v.c, ...v.h]) {
   assert.ok(t.length >= 10 && t.length <= 60, `${id} 長度 ${t}`); assert.ok(!seen.has(t), `重複 ${t}`); seen.add(t);
 }
-for (const t of THEMES) for (const x of [...(t.f || []), ...(t.c || [])]) { assert.ok(!seen.has(x), `重複 ${x}`); seen.add(x); }
-for (const o of all) for (const tone of ['formal', 'casual']) {
+for (const t of THEMES) for (const x of [...(t.f || []), ...(t.c || []), ...(t.h || [])]) { assert.ok(!seen.has(x), `重複 ${x}`); seen.add(x); }
+for (const t of Object.keys(TONES)) assert.ok(SERVER_TONES[t], `小伺服器不認得語氣 ${t}`);
+for (const o of all) for (const tone of Object.keys(TONES)) {
   const used = [];
   for (let i = 0; i < 6; i++) { const t = composeTemplate(o, tone, used); assert.ok(t); used.push(t); }
-  const n = LIBRARY[o.id][tone === 'formal' ? 'f' : 'c'].length;
+  const n = LIBRARY[o.id][{ formal: 'f', casual: 'c', funny: 'h' }[tone]].length;
+  assert.ok(n >= 3, `${o.id} ${tone} 句子不夠`);
+  assert.ok(!used.some((t) => t.includes('undefined')));
   assert.equal(new Set(used.slice(0, n)).size, n);
 }
 // 每張插畫的主角只能出現一次：同一段場景程式不能用在兩個地方

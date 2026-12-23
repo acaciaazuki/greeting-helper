@@ -4,7 +4,7 @@
 import { LIBRARY, THEMES } from './library.js';
 
 export const RELATIONS = ['主管', '長輩', '同事', '客戶', '朋友', '家人'];
-export const TONES = { formal: '正式', casual: '輕鬆' };
+export const TONES = { formal: '正式', casual: '輕鬆', funny: '搞笑' };
 
 // 天氣場合
 export const WEATHER_OCCASIONS = {
@@ -44,28 +44,34 @@ const BLESS = {
   holiday: {
     formal: ['敬祝您闔家平安、萬事順心', '祝福您佳節愉快、身體健康', '願您與家人共度溫馨時光', '祝您事事順利、平安喜樂', '謹致上誠摯的祝福'],
     casual: ['祝你過節開心！', '好好休息、吃好吃的', '跟家人一起過個好節', '祝你每天都順順利利', '記得好好犒賞自己'],
+    funny: ['祝你吃飽睡飽，煩惱通通跌倒', '今天的行程就是沒有行程', '好運已經出貨，請注意簽收', '請盡情耍廢，出事算我的'],
   },
   term: {
     formal: ['提醒您留意季節變化、保重身體', '祝您身體健康、諸事順遂', '願您順時而行、平安自在'],
     casual: ['換季記得照顧好自己', '祝你這陣子都順順的', '要好好吃飯、好好睡覺'],
+    funny: ['身體請照原廠說明書保養', '衣服穿幾件，請以旁邊同事為準', '祝你精神飽滿，至少撐到下班'],
   },
   cold: {
     formal: ['出門請多添件衣物，保重身體', '請您多加保暖，留意身體', '早晚溫差大，請多保重'],
     casual: ['出門記得多穿一件', '圍巾帽子帶起來，別著涼了', '喝點熱的暖暖身子'],
+    funny: ['請把自己包成一顆粽子', '棉被不能穿出門，真的很可惜', '熱飲請雙手捧好，那是暖暖包'],
   },
   rain: {
     formal: ['出門請記得帶傘，路上小心', '雨天路滑，行車請多注意安全', '請留意天候，平安出入'],
     casual: ['記得帶傘喔', '路上小心，別淋濕了', '下雨天騎車開車都慢慢來'],
+    funny: ['傘請帶好，別留在便利商店陪別的傘', '走路慢慢來，水窪不會頒獎給你', '祝你襪子全程保持乾燥'],
   },
   hot: {
     formal: ['請多補充水分，留意防曬', '天氣炎熱，請保重身體', '外出請注意防曬，避免中暑'],
     casual: ['記得多喝水', '出門防曬做好', '吃點冰的消消暑'],
+    funny: ['請多喝水，手搖飲只能算一半', '能躲冷氣就躲，這不是逃避是策略', '祝你今天不要被曬到全熟'],
   },
 };
 
 const CLOSE = {
   formal: ['', '再次祝福。', '順頌時祺。', '敬祝 安好。'],
   casual: ['', '😊', '有空再聊！', ''],
+  funny: ['', '😆', '以上，報告完畢！', ''],
 };
 
 const pick = (arr, rnd) => arr[Math.floor(rnd() * arr.length)];
@@ -82,7 +88,7 @@ export const anyCard = (date, title = THEMES[0].title) => ({ id: THEMES.find((t)
 // 組出一句不含稱呼的問候語。avoid：這個人收過的句子，盡量不重複。
 export function composeTemplate(occasion, tone = 'formal', avoid = [], rnd = Math.random) {
   // 先從事先寫好的句子裡挑一句沒用過的；都用過了才用範本組合
-  const key = tone === 'formal' ? 'f' : 'c';
+  const key = { formal: 'f', funny: 'h' }[tone] || 'c';
   const theme = occasion.id === 'any' && THEMES.find((t) => t.title === occasion.wish && t.f);
   const all = (theme || LIBRARY[occasion.id] || {})[key] || [];
   const ready = all.filter((t) => !avoid.includes(t));
@@ -90,8 +96,8 @@ export function composeTemplate(occasion, tone = 'formal', avoid = [], rnd = Mat
   // 萬用卡、天氣沒有合適的範本可以組，就從頭輪流用，只避開最後一句
   if (all.length && (occasion.kind === 'any' || !LINES[occasion.id] && occasion.kind === 'weather')) return pick(all.filter((t) => t !== avoid[avoid.length - 1]), rnd);
   const lines = LINES[occasion.id] || termLine(occasion.name);
-  const bless = BLESS[blessGroup(occasion)][tone];
-  const close = CLOSE[tone];
+  const bless = BLESS[blessGroup(occasion)][tone] || BLESS[blessGroup(occasion)].casual;
+  const close = CLOSE[tone] || CLOSE.casual;
   let text = '';
   for (let i = 0; i < 30; i++) {
     const parts = [pick(lines, rnd) + '，', pick(bless, rnd)];

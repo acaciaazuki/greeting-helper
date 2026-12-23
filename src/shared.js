@@ -12,7 +12,7 @@ export const OCCASIONS = {
 };
 const WEATHER = ['cold', 'rain', 'hot', 'sunny', 'cloudy', 'windy'];
 export const RELATIONS = ['主管', '長輩', '同事', '客戶', '朋友', '家人'];
-export const TONES = { formal: '正式、有禮貌', casual: '輕鬆、親切' };
+export const TONES = { formal: '正式、有禮貌', casual: '輕鬆、親切', funny: '搞笑、幽默，用台灣人聽得懂的生活玩笑或諧音逗對方笑，但不要嘲笑對方，也不要拿外表、年齡、性別、收入、疾病或政治開玩笑' };
 
 // 圖片描述：只有場景，沒有任何個人資料。每個場合準備好幾種場景，每次隨機挑一種，
 // 再隨機加上當季的光線、天氣和植物。避免會引出文字的東西（月曆、報紙、招牌、春聯、書）。

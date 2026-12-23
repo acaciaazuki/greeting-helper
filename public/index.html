@@ -10,7 +10,7 @@
     // 網站剛更新的一小段時間，可能同時拿到新舊檔案。發現時自動重新載入，最多 6 次。
     // 寫在這裡而不是另一個檔案，才不會連它自己也拿到舊的。重試次數放在 history.state，不另外存資料
     (() => {
-      const FILES = {"css/style.css":"d65377bc10","js/account.js":"9c86bbe406","js/app.js":"3bea455711","js/card.js":"f00c05b7e3","js/consent.js":"d95954d667","js/device.js":"49b14aff83","js/fonts.js":"3b0b5fe5e5","js/greetings.js":"fbef111c9f","js/holidays.js":"27230f6ac1","js/icons.js":"b6246ea2ed","js/ics.js":"0be2132c61","js/legal.js":"e76b314e10","js/library.js":"7248719e2b","js/lunar.js":"77fda99d21","js/pwa.js":"218568a0be","js/scenes.js":"ce30bc9deb","js/store.js":"8172417cfe","js/styles.js":"88172952c2","js/weather.js":"52f4dd45d2"}; // 由 tests/stamp.mjs 產生
+      const FILES = {"css/style.css":"d65377bc10","js/account.js":"9c86bbe406","js/app.js":"3eb1daa9ec","js/card.js":"f00c05b7e3","js/consent.js":"d95954d667","js/device.js":"49b14aff83","js/fonts.js":"3b0b5fe5e5","js/greetings.js":"d452be9d6a","js/holidays.js":"27230f6ac1","js/icons.js":"b6246ea2ed","js/ics.js":"0be2132c61","js/legal.js":"e76b314e10","js/library.js":"5b4cb0c0da","js/lunar.js":"77fda99d21","js/pwa.js":"218568a0be","js/scenes.js":"ce30bc9deb","js/store.js":"8172417cfe","js/styles.js":"88172952c2","js/weather.js":"52f4dd45d2"}; // 由 tests/stamp.mjs 產生
       const WAIT = [1, 2, 4, 8, 15, 15]; // 每次重新載入前等幾秒
       if (!location.protocol.startsWith('http')) return; // iOS App 的檔案本來就在手機裡
       const tried = history.state?.tried || 0;
