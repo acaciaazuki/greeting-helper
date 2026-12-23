@@ -70,8 +70,7 @@ function renderToday() {
   const hol = el('section', { class: 'card rose' }, el('h2', {}, '今天要問候誰'));
   if (!occs.length) {
     const next = upcoming(today, 60).find((o) => o.group === 'major');
-    hol.append(el('p', { class: 'muted' }, '今天沒有節日。', next ? `下一個大節日是 ${fmtDate(next.date)} 的${next.name}。` : ''),
-      el('button', { class: 'pill', onclick: () => openCard(null, anyCard(today)) }, '做一張萬用卡'));
+    hol.append(el('p', { class: 'muted' }, '今天沒有節日。', next ? `下一個大節日是 ${fmtDate(next.date)} 的${next.name}。` : ''));
   }
   for (const o of occs) {
     hol.append(el('h3', {}, o.name, el('span', { class: 'tag' }, GROUP_LABEL[o.group])));
@@ -80,6 +79,8 @@ function renderToday() {
     else hol.append(el('p', { class: 'muted' }, state.contacts.length ? '沒有聯絡人勾選這類節日。' : '還沒有聯絡人。'),
       el('button', { class: 'pill', onclick: () => openCard(null, o) }, '先看看問候卡'));
   }
+  hol.append(el('p', { class: 'muted small' }, '隨時都可以做：'), el('div', { class: 'actions' },
+    [['萬用卡'], ['生日卡', '生日快樂'], ['恭賀卡', '恭喜您']].map(([t, title]) => el('button', { class: 'pill', onclick: () => openCard(null, anyCard(today, title)) }, t))));
   view.append(hol);
 
   // 天氣卡
@@ -257,12 +258,20 @@ const busy = { text: false, image: false };
 function setBusy(k, v) { busy[k] = v; const s = $('#busy'); if (s) s.textContent = busyText(); }
 const busyText = () => (busy.text && busy.image ? 'AI 正在寫問候語和畫圖…' : busy.text ? 'AI 正在寫問候語…' : busy.image ? 'AI 正在畫背景，要等幾秒…' : '');
 
-// 萬用卡選了「生日快樂」這類標題時，用對應主題的句子；AI 不知道標題，寫出來會對不上
+// 萬用卡選了「謝謝您」這類標題時，用對應主題的句子；AI 不知道標題，寫出來會對不上。
+// 生日和恭賀有自己的場合代號，AI 看得懂，可以照常寫。
 const themed = () => current.occasion.id === 'any' && current.occasion.wish !== THEMES[0].title;
 function setTitle(t) {
+  const next = anyCard(current.occasion.date, t);
+  if (next.id !== current.occasion.id) { // 換到有專屬插畫的主題
+    current.occasion = next; current.bgBlob = null;
+    current.variant = Math.floor(Math.random() * sceneCount(next.id));
+    if (useAI()) newAIImage(false);
+  }
   current.occasion.wish = t;
   current.body = composeTemplate(current.occasion, current.tone, avoidList(current.contact));
   current.source = READY; current.edited = null;
+  if (useAI() && !themed()) newAIText();
   return renderPreview();
 }
 function changeText() {
@@ -297,7 +306,7 @@ async function renderPreview() {
       el('select', { 'aria-label': '給誰', onchange: (e) => switchContact(e.target.value) },
         el('option', { value: '', selected: !contact }, '不指定'),
         state.contacts.map((c) => el('option', { value: c.id, selected: contact && c.id === contact.id }, c.name)))) : null,
-    occasion.id === 'any' ? el('div', { class: 'title' },
+    occasion.kind === 'any' ? el('div', { class: 'title' },
       el('label', {}, '卡片標題（可以自己打）', el('input', { value: occasion.wish, maxlength: 12, oninput: (e) => {
         occasion.wish = e.target.value.trim() || THEMES[0].title;
         clearTimeout(renderPreview.t); renderPreview.t = setTimeout(() => drawCurrent(canvas), 300);
@@ -348,7 +357,7 @@ function cardDate() {
   const d = current.occasion.date || todayStr(), how = state.settings.dateStyle || 'solar';
   return how === 'none' ? '' : how === 'both' ? `${fmtDate(d)}・${lunarText(d)}` : fmtDate(d);
 }
-const cardName = () => (current.occasion.id === 'any' ? `${current.occasion.wish.replace(/[\\/:*?"<>|]/g, '')}卡` : `${current.occasion.name}問候卡`);
+const cardName = () => (current.occasion.kind === 'any' ? `${current.occasion.wish.replace(/[\\/:*?"<>|]/g, '')}卡` : `${current.occasion.name}問候卡`);
 const finalText = () => current.edited || greetingText();
 
 async function saveImage() {
@@ -373,7 +382,7 @@ async function share() {
 
 function markSent() {
   if (!current.contact) return;
-  state.sent.unshift({ id: uid(), contactId: current.contact.id, name: current.contact.name, occasion: current.occasion.id === 'any' ? current.occasion.wish : current.occasion.name, date: todayStr(), body: current.body, text: finalText() });
+  state.sent.unshift({ id: uid(), contactId: current.contact.id, name: current.contact.name, occasion: current.occasion.kind === 'any' ? current.occasion.wish : current.occasion.name, date: todayStr(), body: current.body, text: finalText() });
   state.sent = state.sent.slice(0, 500);
   persist();
   toast(`已記下：傳給${current.contact.name}`);

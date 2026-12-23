@@ -11,7 +11,7 @@ export function icsFor(occasions) {
     const end = `${next.getUTCFullYear()}${pad(next.getUTCMonth() + 1)}${pad(next.getUTCDate())}`;
     lines.push('BEGIN:VEVENT', `UID:${o.id}-${d}@greeting-helper`, `DTSTAMP:${stamp}`,
       `DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${end}`,
-      `SUMMARY:${(o.id === 'any' ? o.wish : o.name).replace(/[\\,;]/g, ' ')}：記得傳問候`, 'DESCRIPTION:打開問候小幫手，看看今天要問候誰。',
+      `SUMMARY:${(o.kind === 'any' ? o.wish : o.name).replace(/[\\,;]/g, ' ')}：記得傳問候`, 'DESCRIPTION:打開問候小幫手，看看今天要問候誰。',
       'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:今天記得傳問候', 'TRIGGER:PT9H', 'END:VALARM',
       'END:VEVENT');
   }

@@ -77,7 +77,7 @@ export function blessGroup(occasion) {
 }
 
 // 萬用卡：不綁節日，標題可以自己改
-export const anyCard = (date) => ({ id: 'any', name: '萬用卡', wish: THEMES[0].title, date, group: 'any', kind: 'any' });
+export const anyCard = (date, title = THEMES[0].title) => ({ id: THEMES.find((t) => t.title === title)?.id || 'any', name: '萬用卡', wish: title, date, group: 'any', kind: 'any' });
 
 // 組出一句不含稱呼的問候語。avoid：這個人收過的句子，盡量不重複。
 export function composeTemplate(occasion, tone = 'formal', avoid = [], rnd = Math.random) {
@@ -88,7 +88,7 @@ export function composeTemplate(occasion, tone = 'formal', avoid = [], rnd = Mat
   const ready = all.filter((t) => !avoid.includes(t));
   if (ready.length) return pick(ready, rnd);
   // 萬用卡、天氣沒有合適的範本可以組，就從頭輪流用，只避開最後一句
-  if (all.length && (occasion.id === 'any' || !LINES[occasion.id] && occasion.kind === 'weather')) return pick(all.filter((t) => t !== avoid[avoid.length - 1]), rnd);
+  if (all.length && (occasion.kind === 'any' || !LINES[occasion.id] && occasion.kind === 'weather')) return pick(all.filter((t) => t !== avoid[avoid.length - 1]), rnd);
   const lines = LINES[occasion.id] || termLine(occasion.name);
   const bless = BLESS[blessGroup(occasion)][tone];
   const close = CLOSE[tone];

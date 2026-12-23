@@ -4,7 +4,7 @@ import { sceneCount, autoStyle } from '../public/js/scenes.js';
 import { composeTemplate, anyCard, WEATHER_OCCASIONS } from '../public/js/greetings.js';
 import { occasionsOfYear } from '../public/js/holidays.js';
 import { OCCASIONS } from '../src/shared.js';
-const all = [...occasionsOfYear(2027), ...Object.values(WEATHER_OCCASIONS), anyCard('2027-01-01')];
+const all = [...occasionsOfYear(2027), ...Object.values(WEATHER_OCCASIONS), anyCard('2027-01-01'), anyCard('2027-01-01', '生日快樂'), anyCard('2027-01-01', '恭喜您')];
 const seen = new Set();
 for (const o of all) { const st = Array.from({ length: sceneCount(o.id) }, (_, v) => autoStyle(o.id, v)); assert.equal(new Set(st).size, st.length, `同一場合畫風重複 ${o.id}`); }
 for (const o of all) { assert.ok(OCCASIONS[o.id], o.id); assert.ok(LIBRARY[o.id], `沒有問候語 ${o.id}`); assert.ok(sceneCount(o.id) >= 2, `插畫不夠 ${o.id}`); }
@@ -20,7 +20,7 @@ for (const o of all) for (const tone of ['formal', 'casual']) {
 }
 // 每張插畫的主角只能出現一次：同一段場景程式不能用在兩個地方
 const src = (await import('node:fs')).readFileSync(new URL('../public/js/scenes.js', import.meta.url), 'utf8').split('const S = {')[1].split('\n};')[0];
-const BACK = new Set(['sky', 'hills', 'table', 'clouds', 'stars', 'water', 'put', 'many', 'sunAt', 'snowfall', 'rainfall', 'petals', 'birds', 'gusts', 'bouquet', 'L', 'path', 'lin', 'dot', 'oval', 'star', 'heart', 'leaf', 'r', 'c', 'W', 'H', 'x', 'y', 'q', 'i', 't', 'f', 'field', 'lantern', 'GREEN', 'SNOW', 'GOLD', 'NIGHTH', 'moon', 'city', 'tree', 'mug', 'gift']);
+const BACK = new Set(['sky', 'hills', 'table', 'clouds', 'stars', 'water', 'put', 'many', 'sunAt', 'snowfall', 'rainfall', 'petals', 'birds', 'gusts', 'bouquet', 'L', 'path', 'lin', 'dot', 'oval', 'star', 'heart', 'leaf', 'r', 'c', 'W', 'H', 'x', 'y', 'q', 'i', 't', 'f', 'field', 'lantern', 'GREEN', 'SNOW', 'GOLD', 'NIGHTH', 'moon', 'city', 'tree', 'mug', 'gift', 'confetti', 'rays']);
 const heroes = {};
 for (const m of src.matchAll(/(?:put\([^()]*?|\], |, )\b([a-z][A-Za-z0-9]+)(?=[,)\]])/g)) if (!BACK.has(m[1])) heroes[m[1]] = (heroes[m[1]] || 0) + 1;
 const again = Object.entries(heroes).filter(([k, n]) => n > 1 && !['true', 'null', 'pomelo', 'haystack', 'sheep', 'balloonAir'].includes(k));
