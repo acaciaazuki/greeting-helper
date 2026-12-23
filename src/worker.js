@@ -1,5 +1,5 @@
 // Cloudflare Worker：/api/* 由這裡處理，其他路徑交給 public/ 裡的網頁檔案。
-import { OCCASIONS, RELATIONS, TONES, STYLES, greetingMessages, imagePrompt, json, readBody, extractText } from './shared.js';
+import { OCCASIONS, RELATIONS, TONES, STYLES, LANGS, greetingMessages, imagePrompt, json, readBody, extractText } from './shared.js';
 import { account } from './account.js';
 
 // 可以在 Cloudflare 的環境變數 TEXT_MODEL、IMAGE_MODEL 換模型，不用改程式
@@ -10,10 +10,10 @@ const IMAGE_MODEL = '@cf/black-forest-labs/flux-1-schnell';
 
 async function greeting(request, env) {
   const body = await readBody(request);
-  if (!body || !OCCASIONS[body.occasion] || !RELATIONS.includes(body.relation) || !TONES[body.tone]) {
+  if (!body || !OCCASIONS[body.occasion] || !RELATIONS.includes(body.relation) || !TONES[body.tone] || (body.lang && !Object.hasOwn(LANGS, body.lang))) {
     return json({ error: '參數不正確' }, 400);
   }
-  const messages = greetingMessages(body.occasion, body.relation, body.tone);
+  const messages = greetingMessages(body.occasion, body.relation, body.tone, body.lang);
   try {
     for (const model of [env.TEXT_MODEL || TEXT_MODEL, TEXT_FALLBACK]) {
       try {

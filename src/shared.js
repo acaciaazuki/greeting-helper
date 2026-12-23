@@ -166,12 +166,14 @@ export function imagePrompt(id, style = 'watercolor') {
     + 'purely visual wordless image, all surfaces plain and unmarked, no text, no letters, no writing, no signs, no watermark.';
 }
 
-export function greetingMessages(id, relation, tone) {
+export const LANGS = { zh: '繁體中文', en: '英文', ja: '日文' };
+export function greetingMessages(id, relation, tone, lang = 'zh') {
+  const other = lang !== 'zh';
   return [
-    { role: 'system', content: '你是幫台灣上班族寫問候訊息的助理。只用台灣常用的繁體中文。' },
+    { role: 'system', content: other ? `你是幫上班族寫問候訊息的助理。訊息一律用自然、道地的${LANGS[lang]}寫，不要出現中文或翻譯說明。${lang === 'ja' ? '對主管、長輩、客戶用敬語。' : ''}` : '你是幫台灣上班族寫問候訊息的助理。只用台灣常用的繁體中文。' },
     { role: 'user', content:
-      `請寫一則「${OCCASIONS[id]}」的問候訊息，對象是我的${relation}，語氣${TONES[tone]}。${WEATHER.includes(id) || ['any', 'congrats'].includes(id) ? '' : '今天就是這個日子，不要寫成「即將到來」或「臨近」。'}\n`
-      + '規則：2 到 3 句、60 字以內；不要寫稱呼、名字或署名，開頭直接進入內容；不要用表情符號以外的特殊格式；'
+      `請${other ? `用${LANGS[lang]}` : ''}寫一則「${OCCASIONS[id]}」的問候訊息，對象是我的${relation}，語氣${TONES[tone]}。${WEATHER.includes(id) || ['any', 'congrats'].includes(id) ? '' : '今天就是這個日子，不要寫成「即將到來」或「臨近」。'}\n`
+      + `規則：2 到 3 句、${lang === 'en' ? '35 個英文單字' : lang === 'ja' ? '80 字' : '60 字'}以內；不要寫稱呼、名字或署名，開頭直接進入內容；不要用表情符號以外的特殊格式；`
       + '只輸出訊息本身，不要加引號或說明。/no_think' },
   ];
 }
@@ -191,10 +193,10 @@ export function extractText(out) {
   if (typeof out === 'string') t = out;
   else if (out && typeof out.response === 'string') t = out.response;
   else if (out && out.choices && out.choices[0]) t = (out.choices[0].message && out.choices[0].message.content) || out.choices[0].text || '';
-  t = t.replace(/<think>[\s\S]*?<\/think>/g, '').replace(/^[\s「『"]+|[\s」』"]+$/g, '').trim().slice(0, 200);
+  t = t.replace(/<think>[\s\S]*?<\/think>/g, '').replace(/^[\s「『"]+|[\s」』"]+$/g, '').trim().slice(0, 320);
   // 模型偶爾會寫到一半被截斷：只留到最後一個完整句子
-  if (t && !/[。！？!?～~]$/.test(t)) {
-    const cut = Math.max(...['。', '！', '？', '!', '?'].map((m) => t.lastIndexOf(m)));
+  if (t && !/[。！？!?～~.]$|\p{Extended_Pictographic}\uFE0F?$/u.test(t)) {
+    const cut = Math.max(...['。', '！', '？', '!', '?', '. '].map((m) => t.lastIndexOf(m)));
     t = cut > 0 ? t.slice(0, cut + 1) : '';
   }
   return t;

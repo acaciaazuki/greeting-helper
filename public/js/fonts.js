@@ -2,7 +2,7 @@
 // 授權全文放在各字體資料夾的 LICENSE.txt，要一起保留；字體檔不可以單獨販售。
 // 字體檔放在自己的網站（public/fonts），使用者換字體時不會連到 Google 等第三方。
 // 每個字體切成很多小檔，瀏覽器只下載卡片上用到的字。新增字體前要先確認常用繁體字沒有缺字。
-// [代號, 名稱, 字體名, 說明, 內文粗細, 標題粗細]
+// [代號, 名稱, 字體名, 說明, 內文粗細, 標題粗細, 語言]；語言寫 'ja' 的只在日文時出現，因為常用繁體字會缺
 export const FONTS = [
   ['noto-serif-tc', '思源宋體', 'Noto Serif TC', '端正，適合長輩和客戶', 400, 600],
   ['noto-serif-tc-900', '思源宋體特粗', 'Noto Serif TC', '喜慶、有份量', 600, 900],
@@ -18,6 +18,8 @@ export const FONTS = [
   ['bpmf-zihi-kai-std', '注音楷書', 'Bpmf Zihi Kai Std', '字旁有注音，適合小朋友', 400, 400],
   ['bpmf-huninn', '注音粉圓', 'Bpmf Huninn', '字旁有注音，圓圓的', 400, 400],
   ['bpmf-iansui', '注音芫荽', 'Bpmf Iansui', '字旁有注音，像手寫', 400, 400],
+  ['noto-serif-jp', '日文思源宋體', 'Noto Serif JP', '端正，適合長輩和客戶', 400, 700, 'ja'],
+  ['zen-maru-gothic', '禪丸圓體', 'Zen Maru Gothic', '圓潤親切', 400, 700, 'ja'],
 ];
 export const EMOJI = ['noto-emoji', 'Noto Emoji', 'Noto Emoji']; // 表情符號也用開源字體，不用手機廠商的圖案
 const PICTO = /\p{Extended_Pictographic}/u;
@@ -25,7 +27,9 @@ const PICTO = /\p{Extended_Pictographic}/u;
 const FALLBACK = '"Noto Serif TC", "Noto Sans TC", serif';
 const base = () => document.querySelector('meta[name="font-base"]')?.content || 'fonts/';
 export const fontFolder = (id) => id.replace(/-\d+$/, '');
-export const pickFont = (id) => FONTS.find((f) => f[0] === id) || FONTS[0]; // 選過的字體如果已經移除，改用預設
+export const fontsFor = (lang) => FONTS.filter((f) => (f[6] === 'ja') === (lang === 'ja'));
+// 選過的字體如果已經移除，或不適合這個語言，改用預設
+export const pickFont = (id, lang) => (lang ? fontsFor(lang) : FONTS).find((f) => f[0] === id) || fontsFor(lang)[0];
 const sheets = new Map();
 
 export const fontStack = (id) => `"${pickFont(id)[2]}", "${EMOJI[2]}", ${FALLBACK}`;

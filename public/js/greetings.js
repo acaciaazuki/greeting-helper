@@ -1,7 +1,9 @@
 // 問候語：先用本機範本組合，有 AI 時改用 AI 每次寫新的。
-// 送給 AI 的只有「場合、關係、語氣」三個選項，名字永遠不會離開這台裝置。
+// 送給 AI 的只有「場合、關係、語氣、語言」四個選項，名字永遠不會離開這台裝置。
 
 import { LIBRARY, THEMES } from './library.js';
+import { linesIn } from './library-intl.js';
+import { getLang } from './i18n.js';
 
 export const RELATIONS = ['主管', '長輩', '同事', '客戶', '朋友', '家人'];
 export const TONES = { formal: '正式', casual: '輕鬆', funny: '搞笑' };
@@ -87,6 +89,10 @@ export const anyCard = (date, title = THEMES[0].title) => ({ id: THEMES.find((t)
 
 // 組出一句不含稱呼的問候語。avoid：這個人收過的句子，盡量不重複。
 export function composeTemplate(occasion, tone = 'formal', avoid = [], rnd = Math.random) {
+  if (getLang() !== 'zh') { // 英文、日文只用寫好的句子；都用過了就避開最後一句
+    const list = linesIn(getLang(), occasion.id, tone, occasion.wish), fresh = list.filter((x) => !avoid.includes(x));
+    return pick(fresh.length ? fresh : list.filter((x) => x !== avoid[avoid.length - 1]), rnd);
+  }
   // 先從事先寫好的句子裡挑一句沒用過的；都用過了才用範本組合
   const key = { formal: 'f', funny: 'h' }[tone] || 'c';
   const theme = occasion.id === 'any' && THEMES.find((t) => t.title === occasion.wish && t.f);
@@ -114,6 +120,9 @@ export function composeTemplate(occasion, tone = 'formal', avoid = [], rnd = Mat
 export function salutation(name, tone) {
   const n = (name || '').trim();
   if (!n) return '';
+  if (getLang() === 'en') return tone === 'formal' ? `Dear ${n},\n` : `Hi ${n}! `;
+  // 已經有稱謂的（王部長、林さん、田中様）不再加「様」「さん」
+  if (getLang() === 'ja') return `${/(様|さま|さん|ちゃん|くん|君|先生|長|殿)$/.test(n) ? n : n + (tone === 'formal' ? '様' : 'さん')}${tone === 'formal' ? '\n' : '、'}`;
   return tone === 'formal' ? `${n}您好，` : `${n}，`;
 }
 
@@ -122,12 +131,12 @@ export function fullGreeting(name, tone, body) {
 }
 
 // ---------- AI ----------
-// 只送場合代號、關係、語氣。伺服器端也會再檢查一次，只接受固定清單裡的值。
+// 只送場合代號、關係、語氣、語言。伺服器端也會再檢查一次，只接受固定清單裡的值。
 export async function aiGreeting(occasion, relation, tone, signal) {
   const res = await fetch('/api/greeting', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ occasion: occasion.id, relation, tone }),
+    body: JSON.stringify({ occasion: occasion.id, relation, tone, lang: getLang() }),
     signal,
   });
   if (res.status === 429) throw new Error('quota');

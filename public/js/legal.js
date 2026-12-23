@@ -1,12 +1,18 @@
 // 隱私權政策和第三方授權清單。功能有改（例如多連一個服務）時，這裡要一起改。
 // 內容一有變動，所有使用者下次打開都會看到同意跳窗（consent.js）。改完要更新 UPDATED 或 LICENSES_UPDATED，並在 CHANGES 寫這次改了什麼。
 import { FONTS, EMOJI, fontFolder } from './fonts.js';
+import { t, tr } from './i18n.js';
+import './texts-legal.js'; // 英文、日文翻譯
 
 export const EFFECTIVE = '2026 年 12 月 23 日'; // 第一版的日期，不用改
 export const UPDATED = '2026 年 12 月 23 日';
 export const LICENSES_UPDATED = '2026 年 12 月 23 日';
 // 這次改了什麼：只留最新一次，會顯示在更新後的同意跳窗最上面
-export const CHANGES = ['AI 畫過的背景圖現在每張都會留在您的裝置，可以到「傳過的」挑回來用，或自己刪除。'];
+export const CHANGES = [
+  '新增英文和日文。使用 AI 時，會多送出您選的語言，讓 AI 用那種語言寫問候語。',
+  '設定會多記下語言、字體大小和系統顏色。',
+  '新增兩種日文卡片字體，已列入第三方授權清單。',
+];
 const CONTACT = 'acacia.qiqi@gmail.com'; // 聯絡信箱
 
 // 上面是重點，下面每一節點開才看得到細節。內容可以是文字或 [條列]；網址和 {email} 會自動變成連結。
@@ -18,14 +24,14 @@ export function PRIVACY(login, native = false) {
   return {
     summary: list(
       cloud ? '登入後，資料只存進您自己的 Google 雲端硬碟。我們沒有資料庫，不留副本。' : '不用註冊帳號。資料只存在您自己的裝置裡，不會傳給我們。',
-      web && '交給 AI 的只有場合、關係、語氣和畫風，沒有姓名、城市或您寫的文字。',
+      web && '交給 AI 的只有場合、關係、語氣、語言和畫風，沒有姓名、城市或您寫的文字。',
       '沒有廣告和追蹤，不讀取定位，也不販售資料。',
       cloud ? '可以隨時下載備份、登出或刪除全部資料。' : '可以隨時下載備份或刪除資料。'),
     sections: [
       section('處理哪些資料', list(
         '聯絡人：稱呼、關係、語氣、城市和提醒類別。',
         '傳過的問候：稱呼、場合、日期和問候語，最多 500 筆。',
-        `設定：署名、畫風、字體${web ? '、是否使用 AI ' : ''}等。`,
+        `設定：署名、畫風、字體、語言、字體大小、系統顏色${web ? '、是否使用 AI ' : ''}等。`,
         cloud && 'Google 帳號（選擇登入時）：電子郵件地址，以及存取「本服務自己的檔案」的權限（drive.appdata）。看不到您的密碼和其他檔案。'),
       '這些資料只用來提供您看得到的功能。聯絡人是別人的資料，請只填問候需要的內容，不要填身分證字號、地址或健康狀況。'),
       section('資料存在哪裡', list(
@@ -58,6 +64,7 @@ export function PRIVACY(login, native = false) {
       section('適用範圍、同意與聯絡',
         '本政策適用於問候小幫手的網站、安裝到桌面的版本，以及日後推出的 iOS App，依中華民國《個人資料保護法》並參考 GDPR 撰寫。',
         '隱私權政策或第三方授權清單有更新時，會跳出視窗說明改了什麼，並重新請您同意；不同意就不能繼續使用。',
+        '英文和日文版是翻譯，方便您閱讀；內容有出入時，以中文版為準。',
         '本服務不是為未滿 13 歲的兒童設計。未成年人使用前，請先取得法定代理人同意。',
         '有任何問題，請來信 {email}。'),
     ],
@@ -70,20 +77,22 @@ const fold = (title, ...body) => make('details', {}, make('summary', {}, title),
 
 // 把內容變成網頁元素：設定頁、同意跳窗和獨立網址 /privacy 共用
 export function privacyNodes(login, native = false) {
-  const rich = (text) => text.split(/(https:\/\/[^\s）)、，。]+|\{email\})/).map((t) => (t === '{email}' ? make('a', { href: `mailto:${CONTACT}` }, CONTACT) : t.startsWith('https://') ? link(t) : t));
+  const rich = (text) => tr(text).split(/(https:\/\/[^\s）)、，。]+|\{email\})/).map((t) => (t === '{email}' ? make('a', { href: `mailto:${CONTACT}` }, CONTACT) : t.startsWith('https://') ? link(t) : t));
   const bullets = (items, className = 'dots') => make('ul', { className }, ...items.map((t) => make('li', {}, ...rich(t))));
   const doc = PRIVACY(login, native);
   return [
-    make('p', { className: 'muted small' }, `生效日期：${EFFECTIVE}`, make('br'), `最後更新：${UPDATED}`),
+    make('p', { className: 'muted small' }, t`生效日期：${tr(EFFECTIVE)}`, make('br'), t`最後更新：${tr(UPDATED)}`),
     bullets(doc.summary, 'dots gist'),
-    ...doc.sections.map((s) => fold(s.title, ...s.blocks.map((b) => (Array.isArray(b) ? bullets(b) : make('p', {}, ...rich(b)))))),
+    ...doc.sections.map((s) => fold(tr(s.title), ...s.blocks.map((b) => (Array.isArray(b) ? bullets(b) : make('p', {}, ...rich(b)))))),
   ];
 }
+// 「名稱（說明）」整句沒有翻譯時，兩段分開翻
+const label2 = (name) => { const m = tr(name) === name && name.match(/^(.+)（(.+)）$/); return m ? t`${tr(m[1])}（${tr(m[2])}）` : tr(name); };
 export function licenseNodes() {
   return [
-    make('p', { className: 'muted small' }, `最後更新：${LICENSES_UPDATED}`),
-    make('p', {}, '問候小幫手使用了下列字體、資料和服務，謝謝這些作者。'),
-    ...LICENSES.map(([title, items]) => fold(title, make('ul', { className: 'sent' }, ...items.map(([name, text, url, label]) => make('li', {}, make('b', {}, name), make('p', {}, text, ...(url ? ['　', link(url, label)] : []))))))),
+    make('p', { className: 'muted small' }, t`最後更新：${tr(LICENSES_UPDATED)}`),
+    make('p', {}, t`問候小幫手使用了下列字體、資料和服務，謝謝這些作者。`),
+    ...LICENSES.map(([title, items]) => fold(tr(title), make('ul', { className: 'sent' }, ...items.map(([name, text, url, label]) => make('li', {}, make('b', {}, label2(name)), make('p', {}, tr(text), ...(url ? ['　', link(url, tr(label))] : []))))))),
   ];
 }
 

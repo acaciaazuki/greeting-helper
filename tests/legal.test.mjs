@@ -6,7 +6,7 @@ globalThis.document = { querySelector: () => null };
 const { PRIVACY, LICENSES } = await import('../public/js/legal.js');
 const at = (p) => new URL(`../${p}`, import.meta.url), read = (p) => fs.readFileSync(at(p), 'utf8');
 const files = [...fs.readdirSync(at('public/js')).map((f) => `public/js/${f}`), ...fs.readdirSync(at('src')).map((f) => `src/${f}`), 'public/index.html', 'public/privacy.html', 'public/css/style.css'];
-const code = Object.fromEntries(files.filter((f) => f !== 'public/js/legal.js').map((f) => [f, read(f).replace(/^\s*(\/\/|\*).*$/gm, '')]));
+const code = Object.fromEntries(files.filter((f) => !['public/js/legal.js', 'public/js/texts-legal.js'].includes(f)).map((f) => [f, read(f).replace(/^\s*(\/\/|\*).*$/gm, '')]));
 const all = Object.values(code).join('\n');
 const policy = [true, false].map((on) => JSON.stringify(PRIVACY(on))), on = policy[0], licenses = JSON.stringify(LICENSES);
 const problems = [], need = (ok, msg) => { if (!ok) problems.push(msg); };
@@ -43,9 +43,9 @@ const USES = [
 for (const [re, word] of USES) if (re.test(all)) need(policy.join().includes(word), `程式用到了「${word}」，隱私權政策沒有說明`);
 if (/env\.DB\b|"d1_databases"|"kv_namespaces"|"r2_buckets"/.test(all + read('wrangler.jsonc'))) need(!on.includes('沒有資料庫'), '程式有資料庫了，隱私權政策還寫「沒有資料庫」');
 
-// 5. 送給 AI 的欄位只有場合、關係、語氣、畫風
+// 5. 送給 AI 的欄位只有場合、關係、語氣、語言、畫風
 const sent = [...(code['public/js/greetings.js'] + code['public/js/card.js']).matchAll(/body: JSON\.stringify\(\{([^}]*)\}\)/g)].map((m) => m[1].split(',').map((x) => x.split(':')[0].trim())).flat().sort();
-need([...new Set(sent)].join() === 'occasion,relation,style,tone', `送給 AI 的內容有變動（${sent}），隱私權政策要一起改`);
+need([...new Set(sent)].join() === 'lang,occasion,relation,style,tone', `送給 AI 的內容有變動（${sent}），隱私權政策要一起改`);
 
 // 6. 用到第三方套件時要列出來
 need(!fs.existsSync(at('package.json')) || !Object.keys(JSON.parse(read('package.json')).dependencies || {}).length, '新增了第三方套件，請加進授權清單');

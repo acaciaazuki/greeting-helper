@@ -1,6 +1,7 @@
 // 這台裝置上的儲存：localStorage 放聯絡人和紀錄（只在沒有登入功能或還沒搬家時使用），IndexedDB 放 AI 畫過的圖。
 // 登入後的資料由 account.js 存到使用者的 Google 帳號。iOS App 不用 localStorage，改存成檔案（device.js）。
 import { isNative, fileStore } from './device.js';
+import { t } from './i18n.js';
 
 const KEY = 'greeting-helper:v1';
 
@@ -46,7 +47,7 @@ export function exportBackup(state) {
 
 export function importBackup(text) {
   const data = JSON.parse(text);
-  if (data.app !== 'greeting-helper') throw new Error('這不是問候小幫手的備份檔');
+  if (data.app !== 'greeting-helper') throw new Error(t`這不是問候小幫手的備份檔`);
   const base = defaults();
   return {
     contacts: Array.isArray(data.contacts) ? data.contacts : base.contacts,

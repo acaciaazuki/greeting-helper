@@ -171,18 +171,18 @@ function roundRect(ctx, x, y, w, h, r) {
 // 目前卡片用的字體，以及內文和標題的粗細
 let FONT = fontStack(''), BODY = 400, BOLD = 600;
 
-// 中文斷行：一個字一個字量寬度，標點不放在行首
-const NO_START = '，。、！？；：」』）,.!?;:)';
+// 斷行：中文、日文一個字一個字量，標點不放在行首；英文整個單字一起換行
+const NO_START = '，。、！？；：」』）,.!?;:)ー々ぁぃぅぇぉっゃゅょァィゥェォッャュョ';
 export function wrapText(ctx, text, maxWidth) {
-  const lines = [];
+  const lines = [], wide = (x) => ctx.measureText(x.trimEnd()).width > maxWidth;
   for (const para of String(text).split(/\n+/)) {
     let line = '';
-    for (const ch of para) {
-      if (ctx.measureText(line + ch).width > maxWidth && line && !NO_START.includes(ch)) {
-        lines.push(line); line = ch;
-      } else line += ch;
+    for (const word of para.match(/[!-~\u00C0-\u024F\u2018-\u201D]+ *|[^]/gu) || []) {
+      for (const part of wide(word) ? word : [word]) { // 比一行還長的單字只好拆開
+        if (wide(line + part) && line && !NO_START.includes(part)) { lines.push(line.trimEnd()); line = part; } else line += part;
+      }
     }
-    if (line) lines.push(line);
+    if (line.trim()) lines.push(line.trimEnd());
   }
   return lines;
 }

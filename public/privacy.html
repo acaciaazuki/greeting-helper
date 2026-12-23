@@ -11,6 +11,12 @@
   <script type="module">
     // 內容和「設定 → 隱私權政策」共用同一份文字
     import { privacyNodes } from '/js/legal.js';
+    import { t, applyDisplay, LANGS } from '/js/i18n.js';
+    import { load } from '/js/store.js';
+    // 語言照使用者的設定；網址加 ?lang=en 或 ?lang=ja 可以直接看英文、日文
+    const settings = load().settings, asked = new URLSearchParams(location.search).get('lang');
+    applyDisplay({ ...settings, lang: LANGS[asked] ? asked : settings.lang });
+    document.querySelector('#doc a').textContent = t`‹ 回問候小幫手`; document.querySelector('#doc h2').textContent = t`問候小幫手 隱私權政策`;
     // 沒有網路時，用上次記下的「這個網站有沒有登入功能」
     const remembered = () => { try { return localStorage.getItem('greeting-helper:login') === '1'; } catch { return false; } };
     const me = await fetch('/api/me').then((r) => (r.ok ? r.json() : Promise.reject())).catch(() => ({ enabled: remembered() }));
