@@ -35,3 +35,14 @@ assert.ok(readme.includes(`${seen.size} 句`), `README 的問候語數量要改�
 assert.ok(readme.includes(`${scenes} 張插畫`), `README 的插畫數量要改成 ${scenes} 張插畫`);
 for (const f of fs.readdirSync(new URL('../public/js', import.meta.url))) assert.ok(readme.includes(`public/js/${f}`), `README 的檔案表少了 public/js/${f}`);
 console.log('README 和程式一致');
+// 字體：每一種都要有檔案和 OFL 授權全文
+const { FONTS, EMOJI, fontFolder } = await import('../public/js/fonts.js');
+const dir = new URL('../public/fonts/', import.meta.url);
+for (const f of [...FONTS, [...EMOJI, '', 400, 400]]) {
+  const folder = fontFolder(f[0]);
+  assert.match(fs.readFileSync(new URL(`${folder}/LICENSE.txt`, dir), 'utf8'), /SIL OPEN FONT LICENSE Version 1\.1/i, f[1]);
+  for (const w of [f[4], f[5]]) assert.ok(fs.readFileSync(new URL(`${folder}/${w}.css`, dir), 'utf8').includes(`'${f[2]}'`), `${f[1]} ${w}`);
+}
+assert.deepEqual(fs.readdirSync(dir).sort(), [...new Set([...FONTS, EMOJI].map((f) => fontFolder(f[0])))].sort(), '字體資料夾和清單不一致');
+assert.ok(readme.includes(`${FONTS.length} 種可商用的開源字體`), 'README 的字體數量要更新');
+console.log(`字體 ${FONTS.length} 種，都有 OFL 授權`);

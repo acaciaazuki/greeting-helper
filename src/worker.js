@@ -1,5 +1,6 @@
 // Cloudflare Worker：/api/* 由這裡處理，其他路徑交給 public/ 裡的網頁檔案。
 import { OCCASIONS, RELATIONS, TONES, STYLES, greetingMessages, imagePrompt, json, readBody, extractText } from './shared.js';
+import { account } from './account.js';
 
 // 可以在 Cloudflare 的環境變數 TEXT_MODEL、IMAGE_MODEL 換模型，不用改程式
 // 問候語用比較省額度的模型；它失敗時才改用備用模型
@@ -101,6 +102,7 @@ export default {
     const { pathname } = new URL(request.url);
     if (pathname.startsWith('/api/')) {
       if (pathname === '/api/health' && request.method === 'GET') return json({ ai: Boolean(env.AI) });
+      if (pathname === '/api/me' || pathname === '/api/data' || pathname.startsWith('/api/auth/')) return account(request, env, pathname);
       if (!env.AI) return json({ error: 'AI 未設定' }, 503);
       if (pathname === '/api/greeting' && request.method === 'POST') return greeting(request, env);
       if (pathname === '/api/image' && (request.method === 'POST' || request.method === 'GET')) return image(request, env);

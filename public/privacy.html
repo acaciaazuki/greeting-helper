@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>隱私權政策・問候小幫手</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <main><section class="card plain doc" id="doc"><a href="/">‹ 回問候小幫手</a><h2>問候小幫手 隱私權政策</h2></section></main>
+  <script type="module">
+    // 內容和「設定 → 隱私權政策」共用同一份文字
+    import { PRIVACY, UPDATED } from '/js/legal.js';
+    const add = (p, tag, text) => { const n = document.createElement(tag); if (text) n.textContent = text; p.append(n); return n; };
+    const me = await fetch('/api/me').then((r) => r.json()).catch(() => ({}));
+    const box = document.querySelector('#doc');
+    add(box, 'p', `更新日期：${UPDATED}`);
+    for (const [h, ps] of PRIVACY(me.enabled)) { add(box, 'h3', h); if (ps.length > 1) { const ul = add(box, 'ul'); ul.className = 'dots'; ps.forEach((t) => add(ul, 'li', t)); } else add(box, 'p', ps[0]); }
+  </script>
+</body>
+</html>

@@ -1,7 +1,8 @@
-// 所有個人資料只存在這台裝置：聯絡人和傳過的紀錄放 localStorage，圖片放 IndexedDB。
+// 這台裝置上的儲存：localStorage 放聯絡人和紀錄（只在沒有登入功能或還沒搬家時使用），IndexedDB 放 AI 畫過的圖。
+// 登入後的資料由 account.js 存到使用者的 Google 帳號。
 const KEY = 'greeting-helper:v1';
 
-const defaults = () => ({
+export const defaults = () => ({
   contacts: [],
   sent: [], // { contactId, occasionId, date, text }
   settings: { useAI: true, myCity: '', imageStyle: 'watercolor', signature: '' },
@@ -17,6 +18,9 @@ export function load() {
 export function save(state) {
   localStorage.setItem(KEY, JSON.stringify(state));
 }
+
+export const hasLocal = () => { try { const d = JSON.parse(localStorage.getItem(KEY)); return Boolean(d && ((d.contacts || []).length || (d.sent || []).length || (d.settings || {}).signature)); } catch { return false; } };
+export const clearLocal = () => { try { localStorage.removeItem(KEY); } catch { /* 沒有就算了 */ } };
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
@@ -45,7 +49,12 @@ function db() {
   });
 }
 
+// 沒登入時圖片只放記憶體，關掉網頁就消失
+let memory = null;
+export const useMemoryImages = (on) => { memory = on ? new Map() : null; };
+
 export async function getImage(key) {
+  if (memory) return memory.get(key) || null;
   const d = await db();
   return new Promise((resolve) => {
     const r = d.transaction('images').objectStore('images').get(key);
@@ -55,6 +64,7 @@ export async function getImage(key) {
 }
 
 export async function putImage(key, blob) {
+  if (memory) { memory.set(key, blob); return true; }
   const d = await db();
   return new Promise((resolve) => {
     const tx = d.transaction('images', 'readwrite');
@@ -65,6 +75,7 @@ export async function putImage(key, blob) {
 }
 
 export async function clearImages() {
+  if (memory) memory.clear();
   const d = await db();
   return new Promise((resolve) => {
     const tx = d.transaction('images', 'readwrite');

@@ -12,14 +12,17 @@
 - **萬用卡**：什麼場合都適合，標題可以選「謝謝您」、「加油」等，也可以自己打；生日和恭賀有專屬的問候語和插畫。
 - **問候語**：AI 可以每次寫新的；額度用完或沒連上時，改用事先寫好的 366 句。
 - **圖片**：AI 可以畫 34 種畫風；沒有 AI 時用內建的 145 張插畫，主角都不重複，可套 10 種畫風。
-- **卡片設定**：8 種開源字體、署名、國曆或農曆日期。
+- **Google 登入**：聯絡人、紀錄和設定存在使用者自己的 Google 帳號，換裝置也能用；登出後這台裝置不留資料。沒登入也能做卡片。
+- **卡片設定**：14 種可商用的開源字體、署名、國曆或農曆日期。
 
 ## 隱私
 
-- 聯絡人、傳過的紀錄、署名和設定只存在使用者自己的瀏覽器。
+- 登入後，資料存在使用者 Google 雲端硬碟的「應用程式資料」隱藏空間。小伺服器只負責轉送，沒有資料庫、不留副本。
+- 登入憑證加密後放在 HttpOnly Cookie，網頁程式讀不到；登出時清除 Cookie、圖片和其他本機資料。
+- 沒登入時，輸入的內容關掉網頁就消失。還沒設定登入功能時，資料只存在使用者的瀏覽器。
 - AI 只收到場合、關係、語氣和畫風的選項，不會收到名字、城市或卡片文字。
 - 天氣查詢只送出城市的座標；不在內建清單的城市，會先送出城市名稱查座標。
-- 完整內容在網站的「設定 → 隱私權政策」，原始文字在 `public/js/legal.js`。
+- 完整內容在網站的「設定 → 隱私權政策」，原始文字在 `public/js/legal.js`；給 Google 審查用的獨立網址是 `/privacy`。
 
 ## 檔案
 
@@ -32,9 +35,11 @@
 | `public/js/library.js`、`public/js/greetings.js` | 事先寫好的問候語、挑選問候語和呼叫 AI |
 | `public/js/lunar.js`、`public/js/holidays.js` | 農曆換算、節日和節氣 |
 | `public/js/weather.js`、`public/js/ics.js`、`public/js/store.js` | 天氣、行事曆檔、裝置內的儲存 |
+| `public/js/account.js`、`src/account.js` | 登入、同步、登出（網頁端、伺服器端） |
+| `public/privacy.html` | 獨立的隱私權政策頁 |
 | `public/js/fonts.js`、`public/fonts/` | 字體清單、字體檔 |
 | `public/js/legal.js` | 隱私權政策和第三方授權清單 |
-| `src/worker.js`、`src/shared.js` | Cloudflare 小伺服器：`/api/greeting`、`/api/image`、`/api/health` |
+| `src/worker.js`、`src/shared.js` | Cloudflare 小伺服器：`/api/greeting`、`/api/image`、`/api/health`、`/api/me`、`/api/data`、`/api/auth/*` |
 | `wrangler.jsonc` | Cloudflare Workers 設定 |
 | `tests/` | 自動檢查 |
 
@@ -42,6 +47,7 @@
 
 ```sh
 node tests/holidays.test.mjs   # 節日和節氣日期
+node tests/account.test.mjs    # 登入、存檔、衝突和登出
 node tests/library.test.mjs    # 問候語是否齊全、插畫主角和畫風有沒有重複
 ```
 
@@ -51,6 +57,17 @@ node tests/library.test.mjs    # 問候語是否齊全、插畫主角和畫風�
 
 1. Cloudflare 後台 → Workers & Pages → 建立應用程式 → 匯入存放庫，選 `greeting-helper`。
 2. 建置指令留空，部署指令用 `npx wrangler deploy`。
+
+### 開啟 Google 登入
+
+沒有設定下面兩個值時，登入按鈕會自動隱藏，網站照舊運作。
+
+1. 在 [Google Cloud Console](https://console.cloud.google.com/) 建立專案，啟用 **Google Drive API**。
+2. 設定 OAuth 同意畫面：對象選「外部」，權限加上 `openid`、`email`、`drive.appdata`，隱私權政策填 `https://網址/privacy`，最後按「發布應用程式」。停在測試狀態的話，使用者每 7 天就要重新登入。
+3. 建立「網頁應用程式」的 OAuth 用戶端，重新導向 URI 填 `https://網址/api/auth/callback`。
+4. 在 Cloudflare 這個 Worker 的「設定 → 變數和密鑰」新增兩個**密鑰**：`GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET`。不要寫進程式或 `wrangler.jsonc`。
+
+更換 `GOOGLE_CLIENT_SECRET` 後，所有人都要重新登入，資料不受影響。
 
 要換 AI 模型，可以在 Cloudflare 設定環境變數 `TEXT_MODEL`、`IMAGE_MODEL`、`CHECK_MODEL`。免費方案每天有固定的 AI 額度，用完後網站會自動改用內建內容。
 
@@ -63,6 +80,6 @@ node tests/library.test.mjs    # 問候語是否齊全、插畫主角和畫風�
 
 ## 第三方授權
 
-- 卡片字體：SIL Open Font License 1.1，授權全文在各字體資料夾的 `LICENSE.txt`。
+- 卡片字體和表情符號：全部是 SIL Open Font License 1.1，可以商用、可以隨應用程式上架。授權全文在各字體資料夾的 `LICENSE.txt`，要一起保留；字體檔不可以單獨販售。
 - 天氣資料：[Open-Meteo](https://open-meteo.com)，CC BY 4.0。
 - 完整清單在網站的「設定 → 第三方授權清單」。

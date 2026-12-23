@@ -2,7 +2,7 @@
 // AI 畫的中文常會錯字，所以字一律由這裡畫上去。
 import { getImage, putImage } from './store.js';
 import { paintScene } from './scenes.js';
-import { fontStack, isSingleWeight, loadFont } from './fonts.js';
+import { fontStack, pickFont, loadFont } from './fonts.js';
 
 export const W = 1080;
 export const H = 1350;
@@ -168,8 +168,8 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
 
-// 目前卡片用的字體；開源字體只有一種粗細，標題就不加粗，避免瀏覽器硬加粗變醜
-let FONT = fontStack(''), BOLD = 600;
+// 目前卡片用的字體，以及內文和標題的粗細
+let FONT = fontStack(''), BODY = 400, BOLD = 600;
 
 // 中文斷行：一個字一個字量寬度，標點不放在行首
 const NO_START = '，。、！？；：」』）,.!?;:)';
@@ -190,8 +190,8 @@ export function wrapText(ctx, text, maxWidth) {
 // 畫出整張卡：背景＋大字祝福＋小字日期＋下方的問候語。字全部由網頁畫，不會有錯字。
 export async function renderCard(canvas, occasion, { background = null, subtitle = '', message = '', signature = '', variant = 0, artStyle = 'auto', font = '', stale = null } = {}) {
   const wish = occasion.wish || occasion.name;
-  const ok = await loadFont(font, wish + subtitle + message + signature + '——');
-  FONT = fontStack(ok ? font : ''); BOLD = ok && isSingleWeight(font) ? 400 : 600;
+  await loadFont(font, wish, `${subtitle}${message}${signature}——`);
+  FONT = fontStack(font); [, , , , BODY, BOLD] = pickFont(font);
   const bgImage = background ? await loadImg(background).catch(() => null) : null;
   if (stale && stale()) return canvas; // 等字體下載時使用者又改了設定，舊的就不畫了
   canvas.width = W; canvas.height = H;
@@ -211,7 +211,7 @@ export async function renderCard(canvas, occasion, { background = null, subtitle
   while (ctx.measureText(wish).width > 700 && size > 60) { size -= 6; ctx.font = `${BOLD} ${size}px ${FONT}`; }
   ctx.fillText(wish, W / 2, top + (subtitle ? 115 : 135));
   if (subtitle) {
-    ctx.fillStyle = '#8A827C'; ctx.font = `400 38px ${FONT}`;
+    ctx.fillStyle = '#8A827C'; ctx.font = `${BODY} 38px ${FONT}`;
     ctx.fillText(subtitle, W / 2, top + 215);
   }
 
@@ -242,7 +242,7 @@ function drawMessage(ctx, message, p, signature = '') {
   // 字數少用大一點的字，字數多就縮小，盡量不超過 5 行
   let fs = 36, lines;
   for (;;) {
-    ctx.font = `400 ${fs}px ${FONT}`;
+    ctx.font = `${BODY} ${fs}px ${FONT}`;
     lines = wrapText(ctx, message, maxW);
     if (lines.length <= 5 || fs <= 26) break;
     fs -= 2;
@@ -252,10 +252,10 @@ function drawMessage(ctx, message, p, signature = '') {
   // 署名：小一號的字，靠右放在問候語下面
   const sfs = Math.max(24, fs - 6);
   const sigText = signature ? `—— ${signature}` : '';
-  ctx.font = `400 ${sfs}px ${FONT}`;
+  ctx.font = `${BODY} ${sfs}px ${FONT}`;
   const sigW = sigText ? ctx.measureText(sigText).width : 0;
   const sigH = sigText ? Math.round(sfs * 1.7) : 0;
-  ctx.font = `400 ${fs}px ${FONT}`;
+  ctx.font = `${BODY} ${fs}px ${FONT}`;
   const textW = Math.max(sigW, ...lines.map((l) => ctx.measureText(l).width));
   const padX = 34, padY = 26;
   const boxW = Math.min(W - 120, textW + padX * 2);
@@ -276,10 +276,10 @@ function drawMessage(ctx, message, p, signature = '') {
   ctx.shadowColor = light ? 'rgba(244, 241, 236, 0.9)' : 'rgba(40, 37, 35, 0.8)';
   ctx.shadowBlur = 8;
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.font = `400 ${fs}px ${FONT}`;
+  ctx.font = `${BODY} ${fs}px ${FONT}`;
   lines.forEach((ln, i) => ctx.fillText(ln, x0 + padX, y0 + padY + lh / 2 + i * lh));
   if (sigText) {
-    ctx.font = `400 ${sfs}px ${FONT}`;
+    ctx.font = `${BODY} ${sfs}px ${FONT}`;
     ctx.textAlign = 'right';
     ctx.fillText(sigText, x0 + boxW - padX, y0 + padY + lines.length * lh + sigH / 2);
   }

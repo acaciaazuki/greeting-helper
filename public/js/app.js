@@ -1,5 +1,5 @@
 import { todayStr, occasionsOn, upcoming, addDays, weekday, hasLunarData, occasionsOfYear } from './holidays.js';
-import { load, save, uid, exportBackup, importBackup, clearImages } from './store.js';
+import { load, uid, exportBackup, importBackup, clearImages } from './store.js';
 import { RELATIONS, TONES, WEATHER_OCCASIONS, composeTemplate, fullGreeting, aiGreeting, anyCard } from './greetings.js';
 import { cityWeather, normalizeCity } from './weather.js';
 import { renderCard, aiBackground, canvasBlob, STYLE_GROUPS } from './card.js';
@@ -7,8 +7,9 @@ import { sceneCount, autoStyle } from './scenes.js';
 import { ART_STYLES } from './styles.js';
 import { THEMES } from './library.js';
 import { lunarOf, LUNAR_MIN, LUNAR_MAX } from './lunar.js';
-import { FONTS } from './fonts.js';
+import { FONTS, pickFont } from './fonts.js';
 import { PRIVACY, LICENSES, UPDATED } from './legal.js';
+import { account, init, persist, retry, login, logout, removeCloud, moveLegacy } from './account.js';
 import { icsFor } from './ics.js';
 
 const state = load();
@@ -23,7 +24,6 @@ const el = (tag, attrs = {}, ...kids) => {
   for (const k of kids.flat()) if (k != null && k !== false) n.append(k.nodeType ? k : document.createTextNode(k));
   return n;
 };
-const persist = () => save(state);
 const WEEK = '日一二三四五六';
 const fmtDate = (s) => `${Number(s.slice(5, 7))}月${Number(s.slice(8, 10))}日 週${WEEK[weekday(s)]}`;
 const GROUP_LABEL = { major: '大節日', term: '節氣', other: '其他節日', weather: '天氣提醒' };
@@ -41,7 +41,7 @@ let current = null; // { contact, occasion, body, bgBlob, aiText }
 
 function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('show');
-  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2200);
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), Math.max(2200, msg.length * 160));
 }
 
 function download(blob, name) {
@@ -62,7 +62,7 @@ function personRow(c, o, extra = '') {
 }
 
 function renderToday() {
-  const view = $('#view'); view.replaceChildren();
+  const view = $('#view'); view.replaceChildren(...notices());
   const today = todayStr();
   const occs = occasionsOn(today).filter((o) => o.group !== 'term' || !state.contacts.length || state.contacts.some((c) => wantsOccasion(c, o)));
 
@@ -315,7 +315,7 @@ async function renderPreview() {
     canvas,
     el('p', { class: 'muted', id: 'busy' }, busyText()),
     text,
-    el('label', {}, '署名（印在卡片上，只存在這台裝置）', el('input', { value: state.settings.signature || '', maxlength: 30, placeholder: '例如 小麒、行銷部 王小明', oninput: (e) => {
+    el('label', {}, '署名（印在卡片上，不會送給 AI）', el('input', { value: state.settings.signature || '', maxlength: 30, placeholder: '例如 小麒、行銷部 王小明', oninput: (e) => {
       state.settings.signature = e.target.value; persist();
       clearTimeout(renderPreview.t);
       renderPreview.t = setTimeout(() => drawCurrent(canvas), 300);
@@ -323,7 +323,7 @@ async function renderPreview() {
     fontPicker(() => drawCurrent(canvas)),
     el('label', {}, '卡片上的日期', el('select', { onchange: (e) => { state.settings.dateStyle = e.target.value; persist(); drawCurrent(canvas); } },
       [['solar', '國曆'], ['both', '國曆＋農曆'], ['none', '不印日期']].map(([v, t]) => el('option', { value: v, selected: v === (state.settings.dateStyle || 'solar') }, t)))),
-    el('p', { class: 'muted small' }, current.source === 'AI' ? '這句是 AI 寫的，名字由這台裝置自己加上。' : '這句是事先寫好的，不花 AI 額度。'),
+    el('p', { class: 'muted small' }, current.source === 'AI' ? '這句是 AI 寫的，名字由網頁自己加上，AI 看不到。' : '這句是事先寫好的，不花 AI 額度。'),
     el('div', { class: 'actions' },
       el('button', { class: 'pill', onclick: changeText }, '換一句'),
       el('button', { class: 'pill', onclick: changeImage }, '換一張圖'),
@@ -352,7 +352,7 @@ function drawCurrent(canvas) {
 }
 
 const fontPicker = (after) => el('label', {}, '卡片字體', el('select', { 'aria-label': '卡片字體', onchange: async (e) => { state.settings.font = e.target.value; persist(); await after(); } },
-  FONTS.map(([v, t, , note]) => el('option', { value: v, selected: v === (state.settings.font || '') }, note ? `${t}（${note}）` : t))));
+  FONTS.map(([v, t, , note]) => el('option', { value: v, selected: v === pickFont(state.settings.font)[0] }, `${t}（${note}）`))));
 function cardDate() {
   const d = current.occasion.date || todayStr(), how = state.settings.dateStyle || 'solar';
   return how === 'none' ? '' : how === 'both' ? `${fmtDate(d)}・${lunarText(d)}` : fmtDate(d);
@@ -397,8 +397,9 @@ const SAMPLE = [
 
 function renderContacts(editing = null) {
   const view = $('#view'); view.replaceChildren();
+  if (account.mode === 'error') { view.append(...notices()); return; }
   const form = contactForm(editing);
-  view.append(form);
+  view.append(...notices(true), form);
   const list = el('section', { class: 'card plain' }, el('h2', {}, `聯絡人（${state.contacts.length}）`));
   if (!state.contacts.length) {
     list.append(el('p', { class: 'muted' }, '還沒有聯絡人。可以先放入幾個虛構的範例試試看，之後再刪掉。'),
@@ -408,7 +409,7 @@ function renderContacts(editing = null) {
     el('span', { class: 'who' }, c.name, el('small', {}, ` ${c.relation}・${TONES[c.tone]}${c.city ? '・' + c.city : ''}`)),
     el('span', {},
       el('button', { class: 'pill', onclick: () => renderContacts(c) }, '編輯'),
-      el('button', { class: 'pill ghost', onclick: () => { if (confirm(`刪除 ${c.name}？`)) { state.contacts = state.contacts.filter((x) => x.id !== c.id); persist(); renderContacts(); } } }, '刪除'))))));
+      el('button', { class: 'pill ghost', onclick: async () => { if (await ask(`要刪除「${c.name}」嗎？`, '刪除')) { state.contacts = state.contacts.filter((x) => x.id !== c.id); persist(); renderContacts(); } } }, '刪除'))))));
   view.append(list);
 }
 
@@ -437,7 +438,7 @@ function contactForm(c) {
 
 // ---------- 傳過的 ----------
 function renderSent() {
-  const view = $('#view'); view.replaceChildren();
+  const view = $('#view'); view.replaceChildren(...notices(true));
   const s = el('section', { class: 'card plain' }, el('h2', {}, '傳過的問候'));
   if (!state.sent.length) s.append(el('p', { class: 'muted' }, '傳完問候後按「我傳給某某了，記下來」，就會出現在這裡。同一個人下次會盡量換不同的句子。'));
   s.append(el('ul', { class: 'sent' }, state.sent.map((x) => el('li', {},
@@ -446,10 +447,58 @@ function renderSent() {
   view.append(s);
 }
 
+// ---------- 帳號 ----------
+const LOCK = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+const STATUS = { saved: '已存到 Google 帳號', saving: '儲存中…', failed: '還沒存到，請重試', expired: '登入過期，請重新登入', full: 'Google 帳號空間滿了，存不進去', large: '資料太多，存不進去' };
+function renderAccount() {
+  const box = $('#account');
+  if (account.enabled && !account.email) { box.replaceChildren(el('button', { class: 'pill dark', onclick: login }, '用 Google 登入')); return; }
+  const chip = el('span', { class: 'lock', role: 'status' }); chip.innerHTML = LOCK;
+  chip.append(account.email ? STATUS[account.status] : '資料只在這台裝置');
+  box.replaceChildren(chip);
+}
+// 頁面最上方的提醒。needLogin：這一頁的內容要登入才會保存
+function notices(needLogin = false) {
+  const out = [], card = (...k) => out.push(el('section', { class: 'card oat notice', role: 'status' }, ...k));
+  if (account.mode === 'error') card(el('h2', {}, account.status === 'expired' ? '登入過期了' : '讀不到您的資料'), el('p', {}, account.status === 'expired' ? '請重新登入，您的資料都還在 Google 帳號裡。' : '暫時連不上 Google。您的資料沒有不見，請稍後再試。還是可以先做卡片。'),
+    el('div', { class: 'actions' }, account.status === 'expired' ? el('button', { class: 'pill dark', onclick: login }, '重新登入') : el('button', { class: 'pill dark', onclick: () => location.reload() }, '再試一次')));
+  else if (account.mode === 'cloud' && ['failed', 'expired', 'full', 'large'].includes(account.status)) card(el('p', {}, `${STATUS[account.status]}。先不要關掉網頁，剛才的修改還沒存好。`),
+    el('div', { class: 'actions' }, el('button', { class: 'pill dark', onclick: account.status === 'expired' ? login : retry }, account.status === 'expired' ? '重新登入' : '重試')));
+  if (account.legacy) card(el('h2', {}, '這台裝置有以前的資料'), el('p', {}, `有 ${account.legacy.contacts.length} 位聯絡人、${account.legacy.sent.length} 筆紀錄還存在這台裝置。要搬進 ${account.email} 嗎？搬完後，這台裝置上的就會刪除。`),
+    el('div', { class: 'actions' }, el('button', { class: 'pill dark', onclick: async () => { toast(await moveLegacy(true) ? '已搬進您的帳號' : '沒有搬成功，舊資料還在這台裝置'); go(shown); } }, '搬進我的帳號'),
+      el('button', { class: 'pill ghost', onclick: async () => { if (await ask('要刪除這台裝置上的舊資料嗎？刪除後無法復原。', '刪除')) { await moveLegacy(false); go(shown); } } }, '不搬，直接刪除')));
+  if (needLogin && account.mode === 'guest') card(el('p', {}, '您還沒登入，這裡的內容關掉網頁就會消失。登入後會存在您自己的 Google 帳號。'), el('div', { class: 'actions' }, el('button', { class: 'pill dark', onclick: login }, '用 Google 登入')));
+  return out;
+}
+function accountCard() {
+  if (!account.enabled) return [];
+  if (!account.email) return [el('section', { class: 'card rose' }, el('h2', {}, '帳號'), el('p', {}, account.mode === 'local' ? '登入後，這台裝置的聯絡人和紀錄可以搬到您自己的 Google 帳號，換裝置也能用。' : '登入後，聯絡人、傳過的紀錄和設定會存在您自己的 Google 帳號，換裝置也能用。沒登入也可以做卡片。'),
+    el('div', { class: 'actions' }, el('button', { class: 'pill dark', onclick: login }, '用 Google 登入')),
+    el('p', { class: 'muted small' }, 'Google 會問您是否允許「查看及管理這個應用程式在您雲端硬碟中的設定資料」，請打勾。這個網站看不到您其他的檔案。'))];
+  return [el('section', { class: 'card rose' }, el('h2', {}, '帳號'), el('p', {}, account.email), el('p', { class: 'muted small' }, '登出後，這台裝置不會留下聯絡人、紀錄、設定和圖片。資料仍在您的 Google 帳號裡。'),
+    el('div', { class: 'actions' }, el('button', { class: 'pill dark', onclick: doLogout }, '登出'),
+      el('button', { class: 'pill ghost', onclick: async () => { if (await ask('要刪除存在 Google 帳號裡的所有聯絡人、紀錄和設定嗎？刪除後無法復原，並會取消這個網站的授權。', '全部刪除')) { if (!await removeCloud()) toast('沒有刪除成功，請稍後再試'); } } }, '刪除我的雲端資料')))];
+}
+async function doLogout() {
+  if (account.legacy && !await ask('這台裝置還有以前的資料沒搬進帳號，登出會一起刪除。確定要登出嗎？', '刪除並登出')) return;
+  let r = await logout();
+  if (r === 'unsaved' && await ask('有修改還沒存到您的 Google 帳號，現在登出會消失。確定要登出嗎？', '放棄修改並登出')) r = await logout(true);
+  if (r === 'failed') toast('現在連不上網路，還沒有登出。請連上網路再試一次');
+}
+// 頁面內的確認視窗
+function ask(text, yes) {
+  return new Promise((resolve) => {
+    const d = el('dialog', { class: 'ask' }, el('p', {}, text), el('div', { class: 'actions' }, el('button', { class: 'pill ghost', onclick: () => d.close('no') }, '取消'), el('button', { class: 'pill dark', onclick: () => d.close('yes') }, yes)));
+    d.addEventListener('close', () => { d.remove(); resolve(d.returnValue === 'yes'); });
+    document.body.append(d); d.showModal();
+  });
+}
+
 // ---------- 設定 ----------
 function renderSettings() {
-  const view = $('#view'); view.replaceChildren();
+  const view = $('#view'); view.replaceChildren(...notices());
   view.append(
+    ...accountCard(),
     el('section', { class: 'card oat' }, el('h2', {}, 'AI'),
       el('p', { class: aiReady ? '' : 'muted' }, aiReady ? 'AI 已連上。免費額度用完時，會自動改用事先準備好的問候語和插畫。' : 'AI 還沒連上，現在用事先準備好的問候語和插畫。'),
       el('label', { class: 'inline' }, el('input', { type: 'checkbox', checked: state.settings.useAI, onchange: (e) => { state.settings.useAI = e.target.checked; persist(); } }), '用 AI 寫問候語和畫背景'),
@@ -457,9 +506,10 @@ function renderSettings() {
     el('section', { class: 'card oat' }, el('h2', {}, '署名'),
       el('label', {}, '每張問候卡都會印上這個署名', el('input', { value: state.settings.signature || '', maxlength: 30, placeholder: '例如 小麒、行銷部 王小明', oninput: (e) => { state.settings.signature = e.target.value; persist(); } }))),
     el('section', { class: 'card oat' }, el('h2', {}, '卡片字體'), fontPicker(() => {}),
-      el('p', { class: 'muted small' }, '都是可以免費使用的開源字體。第一次使用要下載，請稍等幾秒。')),
+      el('p', { class: 'muted small' }, '都是可以免費商用的開源字體。第一次使用要下載，請稍等幾秒。注音是自動標的，多音字請再檢查一次。')),
     el('section', { class: 'card plain' }, el('h2', {}, '資料'),
-      el('p', { class: 'muted small' }, '聯絡人和傳過的紀錄只存在這台裝置的瀏覽器裡。清除瀏覽器資料或換手機前，先下載備份。'),
+      el('p', { class: 'muted small' }, account.mode === 'cloud' ? '聯絡人和傳過的紀錄存在您的 Google 帳號裡，換裝置登入就能用。也可以另外下載一份備份；下載的檔案會留在這台裝置，登出時不會刪除。'
+        : account.mode === 'local' ? '聯絡人和傳過的紀錄只存在這台裝置的瀏覽器裡。清除瀏覽器資料或換手機前，先下載備份。' : '現在沒有登入，聯絡人和紀錄關掉網頁就會消失。'),
       el('div', { class: 'actions' },
         el('button', { class: 'pill', onclick: () => download(exportBackup(state), `問候小幫手備份-${todayStr()}.json`) }, '下載備份'),
         el('label', { class: 'pill' }, '從備份還原', el('input', { type: 'file', accept: 'application/json', hidden: true, onchange: async (e) => {
@@ -480,7 +530,7 @@ function renderDoc(title, ...body) {
 }
 function renderPrivacy() {
   renderDoc('隱私權政策', el('p', { class: 'muted small' }, `更新日期：${UPDATED}`),
-    ...PRIVACY.flatMap(([h, ps]) => [el('h3', {}, h), ps.length > 1 ? el('ul', { class: 'dots' }, ps.map((p) => el('li', {}, p))) : el('p', {}, ps[0])]));
+    ...PRIVACY(account.enabled).flatMap(([h, ps]) => [el('h3', {}, h), ps.length > 1 ? el('ul', { class: 'dots' }, ps.map((p) => el('li', {}, p))) : el('p', {}, ps[0])]));
 }
 function renderLicenses() {
   renderDoc('第三方授權清單', el('p', {}, '問候小幫手使用了下列字體、資料和服務，謝謝這些作者。'),
@@ -489,13 +539,26 @@ function renderLicenses() {
 
 // ---------- 導覽 ----------
 const VIEWS = { today: renderToday, contacts: () => renderContacts(), sent: renderSent, settings: renderSettings };
+let shown = 'today';
 function go(name) {
+  shown = name;
   document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.view === name));
   VIEWS[name]();
   window.scrollTo(0, 0);
 }
 
 document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click', () => go(b.dataset.view)));
-$('#date').textContent = `${fmtDate(todayStr())}・${lunarText(todayStr())}`;
+$('#date').replaceChildren(...[fmtDate(todayStr()), lunarText(todayStr())].map((t) => el('span', {}, t))); // 分成兩段，手機上不會斷在字中間
 
-fetch('/api/health').then((r) => (r.ok ? r.json() : null)).then((d) => { aiReady = Boolean(d && d.ai); }).catch(() => {}).finally(() => go('today'));
+const LOGIN_MSG = { ok: '已登入', cancel: '沒有登入', failed: '登入沒有成功，請再試一次', scope: '沒有勾選儲存權限，所以沒辦法登入。請再登入一次，並把那個選項打勾', out: '已登出，這台裝置沒有留下資料', deleted: '已刪除雲端資料並登出' };
+const health = fetch('/api/health').then((r) => (r.ok ? r.json() : null)).then((d) => { aiReady = Boolean(d && d.ai); }).catch(() => {});
+Promise.all([health, init(state, (what) => {
+  renderAccount();
+  // 別台裝置有新內容，或存檔出問題時重畫；正在打字或做卡片就先不打斷
+  if (what === 'data' && !current && !document.activeElement?.matches('input, textarea, select')) go(shown);
+  if (what === 'status' && ['failed', 'expired', 'full', 'large'].includes(account.status)) toast(STATUS[account.status]);
+})]).finally(() => {
+  renderAccount(); go('today');
+  const r = new URLSearchParams(location.search).get('login');
+  if (r) { history.replaceState(null, '', location.pathname); if (LOGIN_MSG[r]) toast(LOGIN_MSG[r]); }
+});
