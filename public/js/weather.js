@@ -47,6 +47,7 @@ export async function cityWeather(city) {
     return { city: key, today, yesterday, alerts: weatherAlerts(today, yesterday) };
   })();
   cache.set(key, job);
+  job.then((w) => { if (!w) cache.delete(key); }, () => cache.delete(key)); // 查不到就不要記住，連上網路後可以再查
   return job;
 }
 

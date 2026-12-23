@@ -1,10 +1,13 @@
 // 帳號與資料存放。三種狀態：
 //   cloud  已登入：資料只在記憶體和使用者的 Google 帳號，不寫進這台裝置
 //   guest  沒登入：可以做卡片，但聯絡人等資料關掉網頁就消失
-//   local  網站沒有開啟登入功能，或這台裝置還有登入功能推出前的舊資料：照舊存在這台裝置
+//   local  網站沒有開啟登入功能，或這台裝置還有登入功能推出前的舊資料：照舊存在這台裝置。iOS App 也是這種
+//   error  讀不到資料（沒有網路、登入過期、手機檔案讀不到）：可以做卡片，但不能編輯，免得用空白蓋掉原本的
 import { load, save, defaults, hasLocal, clearLocal, clearImages, useMemoryImages } from './store.js';
+import { isNative } from './device.js';
 
 const PENDING = 'greeting-helper:pending'; // 去 Google 登入的那幾秒，暫放還沒存的內容（分頁關掉就消失）
+const HAS_LOGIN = 'greeting-helper:login'; // 只記這個網站有登入功能，沒有網路時才知道資料在 Google 帳號，不是空的
 export const account = { mode: 'local', enabled: false, email: null, status: 'saved', legacy: null };
 
 let state, onChange = () => {}, rev = '', base = null, timer = 0, running = null, dirty = false, pulledAt = 0;
@@ -70,10 +73,19 @@ async function pull() {
 }
 
 // 開網頁時呼叫：決定狀態並載入資料
-export async function init(s, changed) {
+export async function init(s, changed, readable = true) {
   state = s; onChange = changed;
-  let me; try { const r = await fetch('/api/me'); me = r.ok ? await r.json() : {}; } catch { me = {}; }
-  account.enabled = Boolean(me.enabled);
+  if (isNative()) { if (!readable) { account.mode = 'error'; account.status = 'device'; } return; } // App 還沒有登入功能
+  const again = account.status === 'offline';
+  let me = null, known = false;
+  try { const r = await fetch('/api/me'); if (r.ok) me = await r.json(); } catch { /* 沒有網路 */ }
+  try { if (me) { if (me.enabled) localStorage.setItem(HAS_LOGIN, '1'); else localStorage.removeItem(HAS_LOGIN); } known = localStorage.getItem(HAS_LOGIN) === '1'; } catch { /* 瀏覽器不給存 */ }
+  account.enabled = known || Boolean(me?.enabled);
+  if (!me) {
+    if (known && !hasLocal()) { fill(null); account.mode = 'error'; account.status = 'offline'; }
+    return;
+  }
+  if (again) { account.mode = 'local'; account.status = 'saved'; fill(load()); } // 剛才沒有網路，現在重新來過
   if (!account.enabled) return;
   let pending = null;
   try { pending = JSON.parse(sessionStorage.getItem(PENDING)); sessionStorage.removeItem(PENDING); } catch { /* 沒有就算了 */ }

@@ -1,0 +1,6 @@
+{
+  "appId": "app.greetinghelper",
+  "appName": "問候小幫手",
+  "webDir": "../public",
+  "ios": { "contentInset": "never", "backgroundColor": "#F4F1EC" }
+}

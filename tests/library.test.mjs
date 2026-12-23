@@ -35,6 +35,11 @@ assert.ok(readme.includes(`${seen.size} 句`), `README 的問候語數量要改�
 assert.ok(readme.includes(`${scenes} 張插畫`), `README 的插畫數量要改成 ${scenes} 張插畫`);
 for (const f of fs.readdirSync(new URL('../public/js', import.meta.url))) assert.ok(readme.includes(`public/js/${f}`), `README 的檔案表少了 public/js/${f}`);
 console.log('README 和程式一致');
+// 離線清單：網頁用到的檔案都要在 sw.js 裡，少一個沒有網路時就打不開；多寫不存在的檔案則會裝不起來
+const shell = [...fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8').split('const SHELL = [')[1].split('];')[0].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+const need = ['js', 'css', 'icons'].flatMap((d) => fs.readdirSync(new URL(`../public/${d}`, import.meta.url)).map((f) => `/${d}/${f}`));
+assert.deepEqual([...shell].sort(), ['/', '/privacy', '/manifest.webmanifest', ...need].sort(), 'public/sw.js 的 SHELL 要和實際檔案一致');
+console.log(`離線檔案 ${shell.length} 個，清單一致`);
 // 字體：每一種都要有檔案和 OFL 授權全文
 const { FONTS, EMOJI, fontFolder } = await import('../public/js/fonts.js');
 const dir = new URL('../public/fonts/', import.meta.url);
