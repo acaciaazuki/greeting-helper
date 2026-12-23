@@ -249,14 +249,30 @@ function switchContact(id) {
   if (useAI() && !themed()) newAIText();
 }
 
+// 只改這張卡片的語氣，聯絡人原本的設定不變
+function switchTone(tone) {
+  if (!current) return;
+  current.tone = tone;
+  current.edited = null;
+  current.body = composeTemplate(current.occasion, tone, avoidList(current.contact));
+  current.source = READY;
+  renderPreview();
+  $('#tone')?.focus();
+  if (useAI() && !themed()) newAIText();
+}
+
+let textNo = 0; // 等 AI 回覆時又換了語氣或對象，舊的回覆就不用
 async function newAIText() {
   if (!current) return;
-  const c = current;
+  const c = current, no = ++textNo;
   setBusy('text', true);
   try {
-    c.body = await aiGreeting(c.occasion, c.contact ? c.contact.relation : '同事', c.tone);
+    const text = await aiGreeting(c.occasion, c.contact ? c.contact.relation : '同事', c.tone);
+    if (no !== textNo) return;
+    c.body = text;
     c.source = 'AI'; c.edited = null;
   } catch (e) {
+    if (no !== textNo) return;
     aiFailed(e, t`問候語`);
     c.body = composeTemplate(c.occasion, c.tone, avoidList(c.contact));
     c.source = READY; c.edited = null;
@@ -328,10 +344,14 @@ async function renderPreview() {
   } }, current.edited || greetingText());
   box.replaceChildren(...[
     el('h2', {}, t`問候卡預覽`, el('small', {}, `　${tr(occasion.name)}${occasion.date ? '・' + fmtDate(occasion.date) : ''}`)),
-    state.contacts.length ? el('label', { class: 'stylepick' }, t`給誰`,
-      el('select', { 'aria-label': t`給誰`, onchange: (e) => switchContact(e.target.value) },
-        el('option', { value: '', selected: !contact }, t`不指定`),
-        state.contacts.map((c) => el('option', { value: c.id, selected: contact && c.id === contact.id }, c.name)))) : null,
+    el('div', { class: 'actions' },
+      state.contacts.length ? el('label', { class: 'stylepick' }, t`給誰`,
+        el('select', { 'aria-label': t`給誰`, onchange: (e) => switchContact(e.target.value) },
+          el('option', { value: '', selected: !contact }, t`不指定`),
+          state.contacts.map((c) => el('option', { value: c.id, selected: contact && c.id === contact.id }, c.name)))) : null,
+      el('label', { class: 'stylepick' }, t`語氣`,
+        el('select', { id: 'tone', 'aria-label': t`語氣`, onchange: (e) => switchTone(e.target.value) },
+          Object.entries(TONES).map(([k, name]) => el('option', { value: k, selected: k === current.tone }, tr(name)))))),
     occasion.kind === 'any' ? el('div', { class: 'title' },
       el('label', {}, t`卡片標題（可以自己打）`, el('input', { value: tr(occasion.wish), maxlength: getLang() === 'en' ? 28 : 12, oninput: (e) => {
         occasion.wish = e.target.value.trim() || THEMES[0].title;
