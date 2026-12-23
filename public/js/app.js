@@ -1,5 +1,5 @@
 import { todayStr, occasionsOn, upcoming, addDays, weekday, hasLunarData, occasionsOfYear } from './holidays.js';
-import { load, uid, exportBackup, importBackup, clearImages, openStore, onSaveFailed } from './store.js';
+import { load, uid, exportBackup, importBackup, clearImages, clearLocal, hasLocal, defaults, openStore, onSaveFailed } from './store.js';
 import { RELATIONS, TONES, WEATHER_OCCASIONS, composeTemplate, fullGreeting, aiGreeting, anyCard } from './greetings.js';
 import { cityWeather, normalizeCity } from './weather.js';
 import { renderCard, aiBackground, canvasBlob, STYLE_GROUPS } from './card.js';
@@ -8,11 +8,12 @@ import { ART_STYLES } from './styles.js';
 import { THEMES } from './library.js';
 import { lunarOf, LUNAR_MIN, LUNAR_MAX } from './lunar.js';
 import { FONTS, pickFont } from './fonts.js';
-import { privacyNodes, LICENSES } from './legal.js';
-import { account, init, persist, retry, login as goLogin, logout, removeCloud, moveLegacy } from './account.js';
+import { privacyNodes, licenseNodes } from './legal.js';
+import { askConsent } from './consent.js';
+import { account, init, siteLogin, persist, retry, login as goLogin, logout, removeCloud, moveLegacy } from './account.js';
 import { icsFor } from './ics.js';
 import { isNative } from './device.js';
-import { startPwa, installState, install, canSaveFont, saveFont } from './pwa.js';
+import { startPwa, startOffline, installState, install, canSaveFont, saveFont } from './pwa.js';
 
 const readable = await openStore(); // iOS App 要先把檔案讀進來
 const state = load();
@@ -451,7 +452,11 @@ function renderSent() {
   if (!state.sent.length) s.append(el('p', { class: 'muted' }, '傳完問候後按「我傳給某某了，記下來」，就會出現在這裡。同一個人下次會盡量換不同的句子。'));
   s.append(el('ul', { class: 'sent' }, state.sent.map((x) => el('li', {},
     el('div', {}, el('b', {}, x.name), el('small', {}, ` ${x.occasion}・${fmtDate(x.date)}`)),
-    el('p', {}, x.text)))));
+    el('p', {}, x.text),
+    el('button', { class: 'pill ghost', 'aria-label': `刪除傳給${x.name}的${x.occasion}問候`, onclick: async () => {
+      if (!await ask(`要刪除傳給「${x.name}」的這筆問候嗎？刪除後無法復原。`, '刪除')) return;
+      state.sent = state.sent.filter((y) => (x.id ? y.id !== x.id : y !== x)); persist(); renderSent(); toast('已刪除');
+    } }, '刪除')))));
   view.append(s);
 }
 
@@ -572,14 +577,14 @@ function renderPrivacy() {
   renderDoc('隱私權政策', ...privacyNodes(account.enabled, isNative()));
 }
 function renderLicenses() {
-  renderDoc('第三方授權清單', el('p', {}, '問候小幫手使用了下列字體、資料和服務，謝謝這些作者。'),
-    ...LICENSES.flatMap(([h, items]) => [el('h3', {}, h), el('ul', { class: 'sent' }, items.map(([n, d, url, t]) => el('li', {}, el('b', {}, n), el('p', {}, d, url ? '　' : '', url ? el('a', { href: url, target: '_blank', rel: 'noopener' }, t) : null))))]));
+  renderDoc('第三方授權清單', ...licenseNodes());
 }
 
 // ---------- 導覽 ----------
 const VIEWS = { today: renderToday, contacts: () => renderContacts(), sent: renderSent, settings: renderSettings };
 let shown = 'today';
 function go(name) {
+  if (!started) return;
   shown = name;
   document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.view === name));
   VIEWS[name]();
@@ -603,6 +608,24 @@ const changed = (what) => {
 };
 onSaveFailed(() => toast(account.mode === 'error' ? STATUS.device : '這台裝置存不進去，請確認還有空間，或先下載備份'));
 startPwa(() => { const box = $('#install'); if (box) box.replaceWith(installCard()); });
+let started = false; // 同意之前，下面的按鈕都不會有反應
+// 選了不同意的人，還是可以帶走或刪除自己的資料
+const site = await siteLogin();
+function dataButtons(say) {
+  if (!site.email && !hasLocal()) return [];
+  const run = (job) => async (e) => { const b = e.currentTarget; b.disabled = true; say('處理中…'); try { await job(); } catch { say('沒有成功，請稍後再試'); } b.disabled = false; };
+  const open = async () => { await init(state, () => {}, readable); if (account.mode === 'error') throw new Error('read'); };
+  return [
+    el('button', { type: 'button', class: 'pill', onclick: run(async () => { await open(); download(exportBackup(state), `問候小幫手備份-${todayStr()}.json`); say('備份準備好了'); }) }, '下載備份'),
+    el('button', { type: 'button', class: 'pill ghost', onclick: run(async () => {
+      if (!await ask(site.email ? '要刪除 Google 帳號裡和這台裝置上的所有資料嗎？刪除後無法復原。' : '要刪除這台裝置上的所有資料嗎？刪除後無法復原。', '全部刪除')) { say(''); return; }
+      if (site.email) { await open(); if (!await removeCloud()) throw new Error('delete'); return; }
+      Object.assign(state, defaults()); await clearLocal(); await clearImages(); say('已刪除');
+    }) }, '刪除我的資料')];
+}
+// 同意之後才讀取資料、查天氣和存離線檔案
+await askConsent({ login: site.enabled, native: isNative(), el, dataButtons });
+started = true; startOffline();
 Promise.all([checkAI(), init(state, changed, readable)]).finally(() => {
   renderAccount(); go('today');
   const r = new URLSearchParams(location.search).get('login');
@@ -612,6 +635,7 @@ Promise.all([checkAI(), init(state, changed, readable)]).finally(() => {
 // 斷網時改用內建內容；連上後把剛才沒讀到、沒存到的補上
 addEventListener('offline', () => { aiReady = false; });
 addEventListener('online', async () => {
+  if (!started) return;
   await checkAI();
   const was = account.status === 'offline';
   if (was) { await init(state, changed); renderAccount(); } else if (account.mode === 'cloud' && account.status === 'failed') await retry();

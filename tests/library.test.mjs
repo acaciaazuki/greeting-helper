@@ -51,3 +51,12 @@ for (const f of [...FONTS, [...EMOJI, '', 400, 400]]) {
 assert.deepEqual(fs.readdirSync(dir).sort(), [...new Set([...FONTS, EMOJI].map((f) => fontFolder(f[0])))].sort(), '字體資料夾和清單不一致');
 assert.ok(readme.includes(`${FONTS.length} 種可商用的開源字體`), 'README 的字體數量要更新');
 console.log(`字體 ${FONTS.length} 種，都有 OFL 授權`);
+// 政策或授權清單改了，要記得更新日期和「這次改了什麼」，因為使用者會看到同意跳窗
+globalThis.document = { querySelector: () => null };
+const { PRIVACY, UPDATED, LICENSES_UPDATED, CHANGES } = await import('../public/js/legal.js');
+const { fingerprint, versions } = await import('../public/js/consent.js');
+const legalNow = fingerprint([PRIVACY(true), PRIVACY(false), PRIVACY(false, true), versions(false, false).licenses]);
+assert.equal(legalNow, 'hupchy', `政策或授權清單有改：請更新 legal.js 的 UPDATED 或 LICENSES_UPDATED，以及 CHANGES，再把這裡改成 ${legalNow}`);
+for (const d of [UPDATED, LICENSES_UPDATED]) assert.match(d, /^\d{4} 年 \d{1,2} 月 \d{1,2} 日$/);
+assert.ok(CHANGES.length > 0);
+console.log('政策、授權清單和更新日期一致');

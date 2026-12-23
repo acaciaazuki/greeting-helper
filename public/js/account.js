@@ -72,6 +72,13 @@ async function pull() {
   return r;
 }
 
+// 只問網站有沒有登入功能、現在是誰，不讀取資料。沒有網路時用上次記下的
+export async function siteLogin() {
+  if (isNative()) return { enabled: false, email: null };
+  try { const r = await fetch('/api/me'); if (r.ok) { const me = await r.json(); return { enabled: Boolean(me.enabled), email: me.email || null }; } } catch { /* 沒有網路 */ }
+  try { return { enabled: localStorage.getItem(HAS_LOGIN) === '1', email: null }; } catch { return { enabled: false, email: null }; }
+}
+
 // 開網頁時呼叫：決定狀態並載入資料
 export async function init(s, changed, readable = true) {
   state = s; onChange = changed;

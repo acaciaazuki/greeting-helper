@@ -36,7 +36,7 @@ export function save(state) {
 }
 
 export const hasLocal = () => { try { const d = JSON.parse(rawText()); return Boolean(d && ((d.contacts || []).length || (d.sent || []).length || (d.settings || {}).signature)); } catch { return false; } };
-export const clearLocal = () => { if (files) { save(defaults()); return; } try { localStorage.removeItem(KEY); } catch { /* 沒有就算了 */ } };
+export const clearLocal = () => { if (files) return save(defaults()); try { localStorage.removeItem(KEY); } catch { /* 沒有就算了 */ } };
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 

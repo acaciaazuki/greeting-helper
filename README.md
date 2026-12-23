@@ -15,6 +15,8 @@
 - **Google 登入**：聯絡人、紀錄和設定存在使用者自己的 Google 帳號，換裝置也能用；登出後這台裝置不留資料。沒登入也能做卡片。
 - **電腦版 App 和離線使用**：可以安裝到桌面或手機主畫面；打開過一次後，沒有網路也能看月曆、用內建的問候語和插畫做卡片。
 - **iOS App（製作中）**：資料存成 App 的檔案。目前用內建的問候語和插畫，還沒有 AI 和 Google 登入。
+- **傳過的**：記下傳給誰、什麼場合和內容，可以逐筆刪除。
+- **同意跳窗**：第一次使用，或隱私權政策、第三方授權清單有變動時，要同意才能使用。
 - **卡片設定**：14 種可商用的開源字體、署名、國曆或農曆日期。
 
 ## 隱私
@@ -24,9 +26,10 @@
 - 沒登入時，輸入的內容關掉網頁就消失。還沒設定登入功能時，資料只存在使用者的瀏覽器。
 - 離線用的快取只有網站程式、圖示和字體，不存 `/api/` 的內容。登入的人沒有網路時看不到聯絡人，也不能修改，連上後會自動出現。
 - iOS App 的資料在 `Library/greeting-helper/`，會跟著使用者自己的 iCloud 備份。
+- 同意之前不會讀取雲端資料、查天氣或存離線檔案。選「不同意」的人不能使用，但可以下載備份或刪除自己原有的資料。同意紀錄只存在那台裝置。
 - AI 只收到場合、關係、語氣和畫風的選項，不會收到名字、城市或卡片文字。
 - 天氣查詢只送出城市的座標；不在內建清單的城市，會先送出城市名稱查座標。
-- 完整內容在網站的「設定 → 隱私權政策」，格式和 ACACIA Everyday 一致（重點摘要、目錄、九個章節）。內容會依網站有沒有開啟登入、是不是 iOS App 自動調整；給 Google 審查用的獨立網址是 `/privacy`。
+- 完整內容在網站的「設定 → 隱私權政策」，上面是重點，下面五節點開看細節。內容會依網站有沒有開啟登入、是不是 iOS App 自動調整；給 Google 審查用的獨立網址是 `/privacy`。
 
 ## 檔案
 
@@ -47,7 +50,7 @@
 | `public/js/account.js`、`src/account.js` | 登入、同步、登出（網頁端、伺服器端） |
 | `public/privacy.html` | 獨立的隱私權政策頁 |
 | `public/js/fonts.js`、`public/fonts/` | 字體清單、字體檔 |
-| `public/js/legal.js` | 隱私權政策和第三方授權清單 |
+| `public/js/legal.js`、`public/js/consent.js` | 隱私權政策和第三方授權清單、同意跳窗 |
 | `src/worker.js`、`src/shared.js` | Cloudflare 小伺服器：`/api/greeting`、`/api/image`、`/api/health`、`/api/me`、`/api/data`、`/api/auth/*` |
 | `wrangler.jsonc` | Cloudflare Workers 設定 |
 | `tests/` | 自動檢查 |
@@ -57,7 +60,7 @@
 ```sh
 node tests/holidays.test.mjs   # 節日和節氣日期
 node tests/account.test.mjs    # 登入、存檔、衝突和登出
-node tests/library.test.mjs    # 問候語是否齊全、插畫主角和畫風有沒有重複、離線清單是否齊全
+node tests/library.test.mjs    # 問候語是否齊全、插畫主角和畫風有沒有重複、離線清單是否齊全、政策改了有沒有更新日期
 node tests/device.test.mjs     # iOS 檔案儲存、安裝方式
 ```
 
@@ -106,8 +109,8 @@ npm run sync && npm run open
 - `public/` 新增檔案時，要加進 `public/sw.js` 的 `SHELL`（字體不用），否則離線時會缺檔案。字體檔會一直留在使用者的瀏覽器，更換內容時要改檔名。
 - 農曆表到 2050 年，之後要在 `public/js/lunar.js` 補上。
 - Open-Meteo 免費版只能非商業使用；網站要收費或放廣告前，要改用付費方案。
-- 功能如果會多傳資料或多用第三方服務，`public/js/legal.js` 要一起改，並更新 `UPDATED` 日期。聯絡信箱是同一個檔案的 `CONTACT`。
-- 隱私權政策承諾重大變更會在明顯處公告；網站沒有自動公告功能，遇到時要自己加上。
+- 功能如果會多傳資料或多用第三方服務，`public/js/legal.js` 要一起改。聯絡信箱是同一個檔案的 `CONTACT`。
+- `legal.js` 的內容一有變動（改一個字也算），所有人下次打開都要重新同意。改完要更新 `UPDATED` 或 `LICENSES_UPDATED` 日期，並在 `CHANGES` 寫這次改了什麼，會顯示在跳窗最上面；`tests/library.test.mjs` 會提醒。開啟 Google 登入時，政策內容會跟著變，也會重新詢問。
 - iOS App 上架填「App 隱私」時，不要直接照抄 ACACIA Everyday 的「不收集資料」：Open-Meteo 會保留含座標的伺服器紀錄 90 天，要先確認怎麼申報。
 
 ## 第三方授權

@@ -23,7 +23,10 @@ export function startPwa(onChange) {
   changed = onChange;
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); waiting = e; changed(); }); // 先留著，等使用者按「安裝」
   addEventListener('appinstalled', () => { waiting = null; installed = true; changed(); });
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {}); // 不支援就照一般網頁使用
+}
+// 使用者同意後才把離線用的檔案存進瀏覽器
+export function startOffline() {
+  if (!isNative() && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {}); // 不支援就照一般網頁使用
 }
 
 export async function install() {
