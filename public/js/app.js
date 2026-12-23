@@ -37,10 +37,19 @@ const lunarText = (s) => { const l = lunarOf(s); return l ? `農曆${l.text}` : 
 let aiReady = false;
 // AI 額度用完後，10 分鐘內不再去問伺服器，直接用事先準備好的內容，不用每次都等
 let quotaUntil = 0;
+// 額度在世界標準時間 0 點（台灣早上 8 點）恢復；在那之前，「換一張圖」旁邊一直顯示提醒
+let emptyUntil = 0;
+const DAY = 24 * 3600 * 1000, TAIPEI = 8 * 3600 * 1000;
+const quotaNote = () => {
+  const now = Date.now();
+  if (!state.settings.useAI || now >= emptyUntil) return '';
+  const today = Math.floor((now + TAIPEI) / DAY) === Math.floor((emptyUntil + TAIPEI) / DAY); // 半夜到早上 8 點之間
+  return `AI 額度已燒光，${today ? '今早' : '明早'} 8 點恢復`;
+};
 const useAI = () => aiReady && state.settings.useAI && Date.now() >= quotaUntil;
 const READY = '事先寫好';
 function aiFailed(e, what) {
-  if (e && e.message === 'quota') { quotaUntil = Date.now() + 10 * 60 * 1000; toast('今天的免費 AI 額度用完了，改用事先準備好的問候語和插畫'); } else toast(`AI 暫時沒有回應，改用事先準備好的${what}`);
+  if (e && e.message === 'quota') { quotaUntil = Date.now() + 10 * 60 * 1000; emptyUntil = (Math.floor(Date.now() / DAY) + 1) * DAY; toast('今天的免費 AI 額度用完了，改用事先準備好的問候語和插畫'); } else toast(`AI 暫時沒有回應，改用事先準備好的${what}`);
 }
 let current = null; // { contact, occasion, body, bgBlob, aiText }
 
@@ -258,6 +267,7 @@ async function newAIImage(fresh) {
   setBusy('image', true);
   try {
     c.bgBlob = await aiBackground(c.occasion, { fresh, style: state.settings.imageStyle || 'watercolor', onFull: () => toast('裝置空間不夠，這張圖沒有留下來。可以到「傳過的」刪掉用不到的圖片') });
+    if (fresh) emptyUntil = 0; // 真的畫出新圖，代表額度恢復了
   } catch (e) {
     aiFailed(e, '插畫');
     if (fresh) { c.bgBlob = null; c.variant++; }
@@ -339,6 +349,7 @@ async function renderPreview() {
     el('div', { class: 'actions' },
       el('button', { class: 'pill', onclick: changeText }, '換一句'),
       el('button', { class: 'pill', onclick: changeImage }, '換一張圖'),
+      quotaNote() ? el('span', { class: 'quota', role: 'status' }, quotaNote()) : '',
       useAI() ? el('label', { class: 'stylepick' }, '畫風',
         el('select', { 'aria-label': '畫風', onchange: (e) => { state.settings.imageStyle = e.target.value; persist(); newAIImage(false); } },
           STYLE_GROUPS.map(([g, opts]) => el('optgroup', { label: g },

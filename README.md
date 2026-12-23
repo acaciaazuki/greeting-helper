@@ -90,7 +90,7 @@ node tests/device.test.mjs     # iOS 檔案儲存、安裝方式
 
 更換 `GOOGLE_CLIENT_SECRET` 後，所有人都要重新登入，資料不受影響。
 
-要換 AI 模型，可以在 Cloudflare 設定環境變數 `TEXT_MODEL`、`IMAGE_MODEL`、`CHECK_MODEL`。免費方案每天有固定的 AI 額度，用完後網站會自動改用內建內容。
+要換 AI 模型，可以在 Cloudflare 設定環境變數 `TEXT_MODEL`、`IMAGE_MODEL`、`CHECK_MODEL`。免費方案每天有固定的 AI 額度，所有使用者共用，用完後網站會自動改用內建內容，並在「換一張圖」旁邊顯示恢復時間（台灣時間早上 8 點）。
 
 ## iOS App
 
