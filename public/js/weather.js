@@ -36,13 +36,13 @@ export async function cityWeather(city) {
   const job = (async () => {
     const loc = await locate(key);
     if (!loc) return null;
-    const url = 'https://api.open-meteo.com/v1/forecast?daily=temperature_2m_min,temperature_2m_max,precipitation_probability_max'
+    const url = 'https://api.open-meteo.com/v1/forecast?daily=temperature_2m_min,temperature_2m_max,precipitation_probability_max,wind_gusts_10m_max'
       + `&past_days=1&forecast_days=2&timezone=Asia%2FTaipei&latitude=${loc.lat}&longitude=${loc.lon}`;
     const res = await fetch(url);
     if (!res.ok) return null;
     const d = (await res.json()).daily;
     // 第 0 天是昨天，第 1 天是今天
-    const today = { min: d.temperature_2m_min[1], max: d.temperature_2m_max[1], rain: d.precipitation_probability_max[1] };
+    const today = { min: d.temperature_2m_min[1], max: d.temperature_2m_max[1], rain: d.precipitation_probability_max[1], gust: d.wind_gusts_10m_max[1] };
     const yesterday = { min: d.temperature_2m_min[0] };
     return { city: key, today, yesterday, alerts: weatherAlerts(today, yesterday) };
   })();
@@ -57,5 +57,6 @@ export function weatherAlerts(today, yesterday) {
   if (today.min <= 12 || (drop >= 5 && today.min <= 17)) alerts.push(WEATHER_OCCASIONS.cold);
   if (today.rain >= 60) alerts.push(WEATHER_OCCASIONS.rain);
   if (today.max >= 34) alerts.push(WEATHER_OCCASIONS.hot);
+  if (today.gust >= 50) alerts.push(WEATHER_OCCASIONS.windy); // 陣風時速 50 公里以上（約 7 級）
   return alerts;
 }

@@ -7,9 +7,10 @@ export const OCCASIONS = {
   qingming: '清明', guyu: '穀雨', lixia: '立夏', xiaoman: '小滿', mangzhong: '芒種', xiazhi: '夏至',
   xiaoshu: '小暑', dashu: '大暑', liqiu: '立秋', chushu: '處暑', bailu: '白露', qiufen: '秋分',
   hanlu: '寒露', shuangjiang: '霜降', lidong: '立冬', xiaoxue: '小雪', daxue: '大雪', dongzhi: '冬至',
+  any: '日常問候（不提任何節日、天氣或日期，什麼場合都適合）', sunny: '大晴天', cloudy: '陰天', windy: '風很大',
   cold: '寒流來襲、氣溫驟降', rain: '下雨天', hot: '天氣炎熱',
 };
-const WEATHER = ['cold', 'rain', 'hot'];
+const WEATHER = ['cold', 'rain', 'hot', 'sunny', 'cloudy', 'windy'];
 export const RELATIONS = ['主管', '長輩', '同事', '客戶', '朋友', '家人'];
 export const TONES = { formal: '正式、有禮貌', casual: '輕鬆、親切' };
 
@@ -42,6 +43,10 @@ const SCENES = {
     'a small wooden cabin in falling snow with warm candlelight glowing inside',
     'snow-covered pine trees at blue hour with a warm lit window in the distance',
   ],
+  any: ['a vase of mixed tulips on a table', 'an open envelope with a small paper heart and flowers', 'a gentle rainbow over green hills', 'colorful balloons floating in a soft sky', 'two small birds sitting together on a branch', 'potted succulents on a wooden shelf'],
+  sunny: ['a bright beach with a parasol under blue sky', 'a picnic blanket and basket on sunny grass', 'a lavender field under a bright sun', 'butterflies over flowers in bright sunshine', 'a swimming pool with a float ring sparkling in the sun'],
+  cloudy: ['a lighthouse by a calm grey sea under thick clouds', 'fluffy sheep on a green hill under an overcast sky', 'a park bench beside a street lamp on a grey day', 'a cable car gliding through soft clouds'],
+  windy: ['colorful pinwheels spinning on a grassy hill', 'dandelion seeds blowing across a meadow', 'laundry flapping on a clothesline in strong wind', 'a windmill on a hill with rushing clouds', 'palm trees bending in the sea breeze'],
   cold: ['a knitted scarf and a mug of hot tea beside a frosty window', 'a person in a thick warm coat walking down a misty cold street', 'a cat curled up on a wool blanket beside a heater', 'bare winter trees under a pale grey sky with cold mist', 'steam rising from a cup of ginger tea on a cold morning', 'warm mittens and a beanie hanging on a coat rack'],
   rain: ['a transparent umbrella and gentle raindrops on a city street', 'raindrops on a window with soft blurred city lights behind', 'rain boots and an umbrella by a front door', 'a quiet tea house seen through gentle rain', 'a lotus pond with rain ripples', 'a cat watching rain from a windowsill'],
   hot: ['a glass of iced drink with summer sunshine and leafy shadows', 'a watermelon slice and an electric fan', 'a shady tree beside a blue swimming pool', 'a bowl of shaved ice dessert with fruit on a cafe table', 'sunflowers under a bright blue sky', 'a wind chime and a paper fan on a porch in summer'],
@@ -84,7 +89,7 @@ const SEASON_MOODS = {
 const SEASON_OF = {
   newyear: 'winter', chuxi: 'winter', chunjie: 'spring', yuanxiao: 'spring', duanwu: 'summer', qixi: 'summer',
   zhongqiu: 'autumn', chongyang: 'autumn', mother: 'spring', father: 'summer', teacher: 'autumn', valentine: 'winter',
-  labor: 'spring', christmas: 'winter', dongzhi: 'winter', cold: 'winter', rain: 'spring', hot: 'summer',
+  labor: 'spring', christmas: 'winter', dongzhi: 'winter', cold: 'winter', rain: 'spring', hot: 'summer', sunny: 'summer',
   xiaohan: 'winter', dahan: 'winter', lichun: 'spring', yushui: 'spring', jingzhe: 'spring', chunfen: 'spring', qingming: 'spring', guyu: 'spring',
   lixia: 'summer', xiaoman: 'summer', mangzhong: 'summer', xiazhi: 'summer', xiaoshu: 'summer', dashu: 'summer',
   liqiu: 'autumn', chushu: 'autumn', bailu: 'autumn', qiufen: 'autumn', hanlu: 'autumn', shuangjiang: 'autumn',
@@ -95,7 +100,7 @@ const NAMES_EN = {
   newyear: "New Year's Day", chuxi: "Lunar New Year's Eve", chunjie: 'Lunar New Year', yuanxiao: 'the Lantern Festival',
   duanwu: 'the Dragon Boat Festival', qixi: 'Qixi Festival', zhongqiu: 'the Mid-Autumn Festival', chongyang: 'the Double Ninth Festival',
   mother: "Mother's Day", father: "Father's Day", teacher: "Teachers' Day", valentine: "Valentine's Day", labor: 'Labor Day',
-  christmas: 'Christmas', dongzhi: 'the Winter Solstice', cold: 'a cold snap', rain: 'a rainy day', hot: 'a hot summer day',
+  christmas: 'Christmas', dongzhi: 'the Winter Solstice', sunny: 'a bright sunny day', cloudy: 'a calm overcast day', windy: 'a windy day', any: 'a kind everyday greeting', cold: 'a cold snap', rain: 'a rainy day', hot: 'a hot summer day',
 };
 
 // 畫風：使用者在網頁上選，伺服器只接受這份清單裡的值
@@ -163,7 +168,7 @@ export function greetingMessages(id, relation, tone) {
   return [
     { role: 'system', content: '你是幫台灣上班族寫問候訊息的助理。只用台灣常用的繁體中文。' },
     { role: 'user', content:
-      `請寫一則「${OCCASIONS[id]}」的問候訊息，對象是我的${relation}，語氣${TONES[tone]}。${WEATHER.includes(id) ? '' : '今天就是這個日子，不要寫成「即將到來」或「臨近」。'}\n`
+      `請寫一則「${OCCASIONS[id]}」的問候訊息，對象是我的${relation}，語氣${TONES[tone]}。${WEATHER.includes(id) || id === 'any' ? '' : '今天就是這個日子，不要寫成「即將到來」或「臨近」。'}\n`
       + '規則：2 到 3 句、60 字以內；不要寫稱呼、名字或署名，開頭直接進入內容；不要用表情符號以外的特殊格式；'
       + '只輸出訊息本身，不要加引號或說明。/no_think' },
   ];

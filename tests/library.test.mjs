@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import { LIBRARY, THEMES } from '../public/js/library.js';
+import { sceneCount, autoStyle } from '../public/js/scenes.js';
+import { composeTemplate, anyCard, WEATHER_OCCASIONS } from '../public/js/greetings.js';
+import { occasionsOfYear } from '../public/js/holidays.js';
+import { OCCASIONS } from '../src/shared.js';
+const all = [...occasionsOfYear(2027), ...Object.values(WEATHER_OCCASIONS), anyCard('2027-01-01')];
+const seen = new Set();
+for (const o of all) { const st = Array.from({ length: sceneCount(o.id) }, (_, v) => autoStyle(o.id, v)); assert.equal(new Set(st).size, st.length, `同一場合畫風重複 ${o.id}`); }
+for (const o of all) { assert.ok(OCCASIONS[o.id], o.id); assert.ok(LIBRARY[o.id], `沒有問候語 ${o.id}`); assert.ok(sceneCount(o.id) >= 2, `插畫不夠 ${o.id}`); }
+for (const [id, v] of Object.entries(LIBRARY)) for (const t of [...v.f, ...v.c]) {
+  assert.ok(t.length >= 10 && t.length <= 60, `${id} 長度 ${t}`); assert.ok(!seen.has(t), `重複 ${t}`); seen.add(t);
+}
+for (const t of THEMES) for (const x of [...(t.f || []), ...(t.c || [])]) { assert.ok(!seen.has(x), `重複 ${x}`); seen.add(x); }
+for (const o of all) for (const tone of ['formal', 'casual']) {
+  const used = [];
+  for (let i = 0; i < 6; i++) { const t = composeTemplate(o, tone, used); assert.ok(t); used.push(t); }
+  const n = LIBRARY[o.id][tone === 'formal' ? 'f' : 'c'].length;
+  assert.equal(new Set(used.slice(0, n)).size, n);
+}
+// 每張插畫的主角只能出現一次：同一段場景程式不能用在兩個地方
+const src = (await import('node:fs')).readFileSync(new URL('../public/js/scenes.js', import.meta.url), 'utf8').split('const S = {')[1].split('\n};')[0];
+const BACK = new Set(['sky', 'hills', 'table', 'clouds', 'stars', 'water', 'put', 'many', 'sunAt', 'snowfall', 'rainfall', 'petals', 'birds', 'gusts', 'bouquet', 'L', 'path', 'lin', 'dot', 'oval', 'star', 'heart', 'leaf', 'r', 'c', 'W', 'H', 'x', 'y', 'q', 'i', 't', 'f', 'field', 'lantern', 'GREEN', 'SNOW', 'GOLD', 'NIGHTH', 'moon', 'city', 'tree', 'mug', 'gift']);
+const heroes = {};
+for (const m of src.matchAll(/(?:put\([^()]*?|\], |, )\b([a-z][A-Za-z0-9]+)(?=[,)\]])/g)) if (!BACK.has(m[1])) heroes[m[1]] = (heroes[m[1]] || 0) + 1;
+const again = Object.entries(heroes).filter(([k, n]) => n > 1 && !['true', 'null', 'pomelo', 'haystack', 'sheep', 'balloonAir'].includes(k));
+assert.deepEqual(again, [], '插畫主角重複');
+console.log(`插畫主角 ${Object.keys(heroes).length} 種，沒有重複`);
+console.log(`問候語 ${seen.size} 句、場合 ${Object.keys(OCCASIONS).length} 種，測試通過`);
+// README 裡的數字和檔案表要跟程式一致，忘記更新時這裡會提醒
+const fs = await import('node:fs');
+const readme = fs.readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+const scenes = Object.keys(OCCASIONS).reduce((n, id) => n + sceneCount(id), 0);
+assert.ok(readme.includes(`${seen.size} 句`), `README 的問候語數量要改成 ${seen.size} 句`);
+assert.ok(readme.includes(`${scenes} 張插畫`), `README 的插畫數量要改成 ${scenes} 張插畫`);
+for (const f of fs.readdirSync(new URL('../public/js', import.meta.url))) assert.ok(readme.includes(`public/js/${f}`), `README 的檔案表少了 public/js/${f}`);
+console.log('README 和程式一致');

@@ -1,11 +1,16 @@
 // 問候語：先用本機範本組合，有 AI 時改用 AI 每次寫新的。
 // 送給 AI 的只有「場合、關係、語氣」三個選項，名字永遠不會離開這台裝置。
 
+import { LIBRARY, THEMES } from './library.js';
+
 export const RELATIONS = ['主管', '長輩', '同事', '客戶', '朋友', '家人'];
 export const TONES = { formal: '正式', casual: '輕鬆' };
 
 // 天氣場合
 export const WEATHER_OCCASIONS = {
+  sunny: { id: 'sunny', name: '大晴天', wish: '晴天愉快', kind: 'weather' },
+  cloudy: { id: 'cloudy', name: '陰天', wish: '陰天也順心', kind: 'weather' },
+  windy: { id: 'windy', name: '風大', wish: '風大小心', kind: 'weather' },
   cold: { id: 'cold', name: '寒流降溫', wish: '天冷保暖', kind: 'weather' },
   rain: { id: 'rain', name: '下雨天', wish: '雨天平安', kind: 'weather' },
   hot: { id: 'hot', name: '炎熱高溫', wish: '天熱消暑', kind: 'weather' },
@@ -71,8 +76,19 @@ export function blessGroup(occasion) {
   return 'holiday';
 }
 
+// 萬用卡：不綁節日，標題可以自己改
+export const anyCard = (date) => ({ id: 'any', name: '萬用卡', wish: THEMES[0].title, date, group: 'any', kind: 'any' });
+
 // 組出一句不含稱呼的問候語。avoid：這個人收過的句子，盡量不重複。
 export function composeTemplate(occasion, tone = 'formal', avoid = [], rnd = Math.random) {
+  // 先從事先寫好的句子裡挑一句沒用過的；都用過了才用範本組合
+  const key = tone === 'formal' ? 'f' : 'c';
+  const theme = occasion.id === 'any' && THEMES.find((t) => t.title === occasion.wish && t.f);
+  const all = (theme || LIBRARY[occasion.id] || {})[key] || [];
+  const ready = all.filter((t) => !avoid.includes(t));
+  if (ready.length) return pick(ready, rnd);
+  // 萬用卡、天氣沒有合適的範本可以組，就從頭輪流用，只避開最後一句
+  if (all.length && (occasion.id === 'any' || !LINES[occasion.id] && occasion.kind === 'weather')) return pick(all.filter((t) => t !== avoid[avoid.length - 1]), rnd);
   const lines = LINES[occasion.id] || termLine(occasion.name);
   const bless = BLESS[blessGroup(occasion)][tone];
   const close = CLOSE[tone];

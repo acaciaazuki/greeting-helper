@@ -1,6 +1,8 @@
 // 節日與節氣資料：全部在裝置上計算，不需要連網。
 // 日期一律用台灣時間的 'YYYY-MM-DD' 字串。
 
+import { LUNAR_MIN, LUNAR_MAX, solarOf } from './lunar.js';
+
 const TZ = 'Asia/Taipei';
 
 export function todayStr(now = new Date()) {
@@ -17,16 +19,15 @@ export function weekday(dateStr) {
   return new Date(dateStr + 'T12:00:00+08:00').getUTCDay();
 }
 
-// ---------- 農曆節日（寫死的表；瀏覽器內建的農曆在 2027 春節會差一天，所以不用它）----------
-// 每年：除夕、春節、元宵、端午、七夕、中秋、重陽。2026、2027 對照過公告，2028、2029 和瀏覽器內建農曆一致。
-// 2030 年以後要再補上。
-const LUNAR = {
-  2026: { chuxi: '02-16', chunjie: '02-17', yuanxiao: '03-03', duanwu: '06-19', qixi: '08-19', zhongqiu: '09-25', chongyang: '10-18' },
-  2027: { chuxi: '02-05', chunjie: '02-06', yuanxiao: '02-20', duanwu: '06-09', qixi: '08-08', zhongqiu: '09-15', chongyang: '10-08' },
-  2028: { chuxi: '01-25', chunjie: '01-26', yuanxiao: '02-09', duanwu: '05-28', qixi: '08-26', zhongqiu: '10-03', chongyang: '10-26' },
-  2029: { chuxi: '02-12', chunjie: '02-13', yuanxiao: '02-27', duanwu: '06-16', qixi: '08-16', zhongqiu: '09-22', chongyang: '10-16' },
-};
-export const LUNAR_YEARS = Object.keys(LUNAR).map(Number);
+// ---------- 農曆節日：由 lunar.js 的農曆表換算 ----------
+const LUNAR_DAYS = { chunjie: [1, 1], yuanxiao: [1, 15], duanwu: [5, 5], qixi: [7, 7], zhongqiu: [8, 15], chongyang: [9, 9] };
+function lunarHolidays(year) {
+  if (!hasLunarData(year)) return null;
+  const L = Object.fromEntries(Object.entries(LUNAR_DAYS).map(([id, [m, d]]) => [id, solarOf(year, m, d)]));
+  L.chuxi = addDays(L.chunjie, -1); // 除夕是春節的前一天
+  return L;
+}
+export const LUNAR_YEARS = Array.from({ length: LUNAR_MAX - LUNAR_MIN + 1 }, (_, i) => LUNAR_MIN + i);
 
 // ---------- 節氣：用太陽黃經計算（Meeus 低精度公式），誤差約十幾分鐘 ----------
 export const TERMS = [
@@ -54,8 +55,12 @@ function sunLongitude(jd) {
 const jdFromDate = (d) => d.getTime() / 86400000 + 2440587.5;
 const dateFromJd = (jd) => new Date((jd - 2440587.5) * 86400000);
 
+// 這兩個節氣剛好落在半夜 0 點過後 3 分鐘，低精度公式會算成前一天，用精密星曆核對後直接寫定
+const TERM_FIX = { '2045-105': '2045-07-07', '2047-345': '2047-03-06' };
+
 // 回傳某年某節氣在台灣的日期
 export function solarTermDate(year, longitude) {
+  if (TERM_FIX[`${year}-${longitude}`]) return TERM_FIX[`${year}-${longitude}`];
   // 先猜：春分約 3/20，往後每 15 度約 15.2 天
   let offset = norm(longitude - 0) / 360 * 365.2422;
   let jd = jdFromDate(new Date(Date.UTC(year, 2, 20))) + offset;
@@ -78,7 +83,13 @@ function nthSunday(year, month, n) {
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
+const yearCache = new Map(); // 月曆會一直查，同一年只算一次
 export function occasionsOfYear(year) {
+  if (!yearCache.has(year)) yearCache.set(year, buildYear(year));
+  return yearCache.get(year);
+}
+
+function buildYear(year) {
   const list = [];
   const add = (id, name, date, group, wish) => list.push({ id, name, date, group, wish, kind: 'holiday' });
   add('newyear', '元旦', `${year}-01-01`, 'major', '新年快樂');
@@ -88,15 +99,15 @@ export function occasionsOfYear(year) {
   add('father', '父親節', `${year}-08-08`, 'major', '父親節快樂');
   add('teacher', '教師節', `${year}-09-28`, 'other', '教師節快樂');
   add('christmas', '聖誕節', `${year}-12-25`, 'major', '聖誕快樂');
-  const L = LUNAR[year];
+  const L = lunarHolidays(year);
   if (L) {
-    add('chuxi', '除夕', `${year}-${L.chuxi}`, 'major', '除夕快樂');
-    add('chunjie', '春節', `${year}-${L.chunjie}`, 'major', '新春快樂');
-    add('yuanxiao', '元宵節', `${year}-${L.yuanxiao}`, 'major', '元宵節快樂');
-    add('duanwu', '端午節', `${year}-${L.duanwu}`, 'major', '端午節安康');
-    add('qixi', '七夕', `${year}-${L.qixi}`, 'other', '七夕快樂');
-    add('zhongqiu', '中秋節', `${year}-${L.zhongqiu}`, 'major', '中秋節快樂');
-    add('chongyang', '重陽節', `${year}-${L.chongyang}`, 'other', '重陽節安康');
+    add('chuxi', '除夕', L.chuxi, 'major', '除夕快樂');
+    add('chunjie', '春節', L.chunjie, 'major', '新春快樂');
+    add('yuanxiao', '元宵節', L.yuanxiao, 'major', '元宵節快樂');
+    add('duanwu', '端午節', L.duanwu, 'major', '端午節安康');
+    add('qixi', '七夕', L.qixi, 'other', '七夕快樂');
+    add('zhongqiu', '中秋節', L.zhongqiu, 'major', '中秋節快樂');
+    add('chongyang', '重陽節', L.chongyang, 'other', '重陽節安康');
   }
   for (const [id, name, lon] of TERMS) {
     const date = solarTermDate(year, lon);
@@ -119,4 +130,4 @@ export function upcoming(fromStr, days = 30) {
     .filter((o) => o.date > fromStr && o.date <= end);
 }
 
-export function hasLunarData(year) { return Boolean(LUNAR[year]); }
+export function hasLunarData(year) { return year >= LUNAR_MIN && year <= LUNAR_MAX; }

@@ -1,8 +1,14 @@
 import { todayStr, occasionsOn, upcoming, addDays, weekday, hasLunarData, occasionsOfYear } from './holidays.js';
 import { load, save, uid, exportBackup, importBackup, clearImages } from './store.js';
-import { RELATIONS, TONES, WEATHER_OCCASIONS, composeTemplate, fullGreeting, aiGreeting } from './greetings.js';
+import { RELATIONS, TONES, WEATHER_OCCASIONS, composeTemplate, fullGreeting, aiGreeting, anyCard } from './greetings.js';
 import { cityWeather, normalizeCity } from './weather.js';
 import { renderCard, aiBackground, canvasBlob, STYLE_GROUPS } from './card.js';
+import { sceneCount, autoStyle } from './scenes.js';
+import { ART_STYLES } from './styles.js';
+import { THEMES } from './library.js';
+import { lunarOf, LUNAR_MIN, LUNAR_MAX } from './lunar.js';
+import { FONTS } from './fonts.js';
+import { PRIVACY, LICENSES, UPDATED } from './legal.js';
 import { icsFor } from './ics.js';
 
 const state = load();
@@ -21,8 +27,16 @@ const persist = () => save(state);
 const WEEK = '日一二三四五六';
 const fmtDate = (s) => `${Number(s.slice(5, 7))}月${Number(s.slice(8, 10))}日 週${WEEK[weekday(s)]}`;
 const GROUP_LABEL = { major: '大節日', term: '節氣', other: '其他節日', weather: '天氣提醒' };
+const lunarText = (s) => { const l = lunarOf(s); return l ? `農曆${l.text}` : ''; };
 
 let aiReady = false;
+// AI 額度用完後，10 分鐘內不再去問伺服器，直接用事先準備好的內容，不用每次都等
+let quotaUntil = 0;
+const useAI = () => aiReady && state.settings.useAI && Date.now() >= quotaUntil;
+const READY = '事先寫好';
+function aiFailed(e, what) {
+  if (e && e.message === 'quota') { quotaUntil = Date.now() + 10 * 60 * 1000; toast('今天的免費 AI 額度用完了，改用事先準備好的問候語和插畫'); } else toast(`AI 暫時沒有回應，改用事先準備好的${what}`);
+}
 let current = null; // { contact, occasion, body, bgBlob, aiText }
 
 function toast(msg) {
@@ -56,7 +70,8 @@ function renderToday() {
   const hol = el('section', { class: 'card rose' }, el('h2', {}, '今天要問候誰'));
   if (!occs.length) {
     const next = upcoming(today, 60).find((o) => o.group === 'major');
-    hol.append(el('p', { class: 'muted' }, '今天沒有節日。', next ? `下一個大節日是 ${fmtDate(next.date)} 的${next.name}。` : ''));
+    hol.append(el('p', { class: 'muted' }, '今天沒有節日。', next ? `下一個大節日是 ${fmtDate(next.date)} 的${next.name}。` : ''),
+      el('button', { class: 'pill', onclick: () => openCard(null, anyCard(today)) }, '做一張萬用卡'));
   }
   for (const o of occs) {
     hol.append(el('h3', {}, o.name, el('span', { class: 'tag' }, GROUP_LABEL[o.group])));
@@ -77,6 +92,9 @@ function renderToday() {
     wx.append(box);
     loadWeather(withCity, box);
   }
+  // 不用等提醒，也可以自己挑天氣做卡片
+  wx.append(el('p', { class: 'muted small' }, '也可以自己選天氣做卡片：'),
+    el('div', { class: 'actions' }, Object.values(WEATHER_OCCASIONS).map((o) => el('button', { class: 'pill', onclick: () => openCard(null, { ...o, date: today }) }, o.name))));
   view.append(wx);
 
   // 問候卡預覽
@@ -94,33 +112,57 @@ function renderToday() {
   up.append(el('button', { class: 'link', onclick: exportYear }, '把未來一年的大節日都加入行事曆'));
   if (!hasLunarData(Number(today.slice(0, 4)) + 1)) up.append(el('p', { class: 'muted' }, '明年的農曆節日資料還沒更新。'));
   view.append(up);
-  view.append(datePicker());
+  view.append(calendar());
 }
 
-// ---------- 選日期做卡片：不用等到當天 ----------
-let pickedDate = null;
-function occasionsNear(dateStr, days = 7) {
-  const y = Number(dateStr.slice(0, 4));
-  const from = addDays(dateStr, -days), to = addDays(dateStr, days);
-  return [...occasionsOfYear(y - 1), ...occasionsOfYear(y), ...occasionsOfYear(y + 1)]
-    .filter((o) => o.date >= from && o.date <= to)
-    .sort((a, b) => Math.abs(Date.parse(a.date) - Date.parse(dateStr)) - Math.abs(Date.parse(b.date) - Date.parse(dateStr)) || a.date.localeCompare(b.date));
-}
+// ---------- 月曆：國曆加農曆，點任何一天就能做那天的卡片 ----------
+let pickedDate = null, shownMonth = null; // shownMonth：'YYYY-MM'
+const two = (n) => String(n).padStart(2, '0');
 
-function datePicker() {
-  const d = pickedDate || addDays(todayStr(), 1);
-  const box = el('section', { class: 'card sage' }, el('h2', {}, '選日期做卡片'),
-    el('p', { class: 'muted small' }, '選一天，就能先做好那天的賀卡，不用等到當天。'),
-    el('input', { type: 'date', value: d, 'aria-label': '選擇日期', onchange: (e) => { pickedDate = e.target.value; const n = datePicker(); box.replaceWith(n); } }));
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return box;
-  const exact = occasionsOn(d);
-  const near = occasionsNear(d).filter((o) => o.date !== d);
-  if (!exact.length) box.append(el('p', { class: 'muted' }, `${fmtDate(d)}沒有節日或節氣，前後一週有這些：`));
-  const list = [...exact, ...near].slice(0, 8);
-  if (!list.length) box.append(el('p', { class: 'muted' }, '前後一週都沒有節日或節氣。'));
-  box.append(el('ul', { class: 'soon' }, list.map((o) => el('li', {},
-    el('span', {}, el('b', {}, o.name), el('small', {}, ' ' + fmtDate(o.date))),
-    el('button', { class: 'pill', onclick: () => openCard(null, o) }, '做卡片')))));
+function calendar(focusDay = false) {
+  const today = todayStr();
+  pickedDate = pickedDate || today;
+  shownMonth = shownMonth || pickedDate.slice(0, 7);
+  const [y, m] = shownMonth.split('-').map(Number);
+  const box = el('section', { class: 'card sage', id: 'calendar' });
+  const redraw = (focus) => { const n = calendar(focus); box.replaceWith(n); if (focus) n.querySelector('.day.on')?.focus(); };
+  const show = (yy, mm) => { const d = new Date(Date.UTC(yy, mm - 1, 1)), ny = d.getUTCFullYear(); if (ny < LUNAR_MIN || ny > LUNAR_MAX) return; shownMonth = `${ny}-${two(d.getUTCMonth() + 1)}`; redraw(); };
+  const choose = (d) => { const yy = Number(d.slice(0, 4)); if (yy < LUNAR_MIN || yy > LUNAR_MAX) return; pickedDate = d; shownMonth = d.slice(0, 7); redraw(true); };
+  const options = (from, to, now, unit) => Array.from({ length: to - from + 1 }, (_, i) => el('option', { value: from + i, selected: from + i === now }, `${from + i}${unit}`));
+
+  box.append(el('h2', {}, '月曆', el('small', {}, '　點一天，做那天的卡片')),
+    el('div', { class: 'calbar' },
+      el('button', { class: 'pill', 'aria-label': '上個月', disabled: y === LUNAR_MIN && m === 1, onclick: () => show(y, m - 1) }, '‹'),
+      el('select', { 'aria-label': '年', onchange: (e) => show(Number(e.target.value), m) }, options(LUNAR_MIN, LUNAR_MAX, y, '年')),
+      el('select', { 'aria-label': '月', onchange: (e) => show(y, Number(e.target.value)) }, options(1, 12, m, '月')),
+      el('button', { class: 'pill', 'aria-label': '下個月', disabled: y === LUNAR_MAX && m === 12, onclick: () => show(y, m + 1) }, '›'),
+      el('button', { class: 'pill', onclick: () => choose(today) }, '今天')));
+
+  const first = `${shownMonth}-01`, days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const events = new Map();
+  for (const o of occasionsOfYear(y)) if (o.date.startsWith(shownMonth)) events.set(o.date, [...(events.get(o.date) || []), o]);
+  const grid = el('div', { class: 'cal' }, [...WEEK].map((w) => el('span', { class: 'wk', 'aria-hidden': 'true' }, w)));
+  for (let i = 0; i < weekday(first); i++) grid.append(el('span'));
+  for (let i = 1; i <= days; i++) {
+    const d = `${shownMonth}-${two(i)}`, l = lunarOf(d), evs = events.get(d) || [];
+    const main = evs.find((o) => o.group !== 'term') || evs[0];
+    const label = main ? main.name : l.day === 1 ? l.monthName : l.dayName; // 初一顯示月份
+    grid.append(el('button', {
+      class: `day${d === today ? ' today' : ''}${d === pickedDate ? ' on' : ''}${main ? (main.group === 'term' ? ' term' : ' fest') : l.day === 1 ? ' first' : ''}`,
+      'aria-pressed': String(d === pickedDate), 'aria-label': `${fmtDate(d)}，農曆${l.text}${evs.map((o) => '，' + o.name).join('')}`,
+      onclick: () => choose(d),
+      onkeydown: (e) => { const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key]; if (step) { e.preventDefault(); choose(addDays(d, step)); } },
+    }, el('b', {}, i), el('small', {}, label)));
+  }
+  box.append(grid);
+
+  // 選到的那天可以做什麼
+  const any = anyCard(pickedDate);
+  const row = (o, note) => el('li', {}, el('span', {}, el('b', {}, o.name), el('small', {}, note ? ' ' + note : '')),
+    el('span', {}, el('button', { class: 'pill', onclick: () => openCard(null, o) }, '做卡片'),
+      el('button', { class: 'pill blue', onclick: () => download(icsFor([o]), `${o.name}-${o.date}.ics`) }, '加入行事曆')));
+  box.append(el('h3', { class: 'picked' }, `${fmtDate(pickedDate)}・${lunarText(pickedDate)}`),
+    el('ul', { class: 'soon' }, occasionsOn(pickedDate).map((o) => row(o)), row(any, '任何場合')));
   return box;
 }
 
@@ -140,12 +182,13 @@ async function loadWeather(contacts, box) {
     if (!w) { box.append(el('p', { class: 'muted' }, `${cities[i]}：暫時查不到天氣。`)); return; }
     for (const a of w.alerts) {
       any = true;
-      const detail = a.id === 'rain' ? `降雨機率 ${w.today.rain}%` : a.id === 'hot' ? `最高 ${Math.round(w.today.max)}°C` : `最低 ${Math.round(w.today.min)}°C`;
+      const detail = a.id === 'rain' ? `降雨機率 ${w.today.rain}%` : a.id === 'hot' ? `最高 ${Math.round(w.today.max)}°C` : a.id === 'windy' ? `陣風時速 ${Math.round(w.today.gust)} 公里` : `最低 ${Math.round(w.today.min)}°C`;
       box.append(el('h3', {}, `${w.city}${a.name}`, el('span', { class: 'tag' }, detail)));
       const people = contacts.filter((c) => normalizeCity(c.city) === w.city);
       box.append(el('ul', { class: 'people' }, people.map((c) => personRow(c, a))));
     }
   });
+  if (results.some(Boolean)) box.append(el('p', { class: 'muted small' }, el('a', { href: 'https://open-meteo.com', target: '_blank', rel: 'noopener' }, 'Weather data by Open-Meteo.com')));
   if (!any && results.some(Boolean)) {
     box.append(el('p', { class: 'muted' }, '今天各城市天氣都還好，不用特別問候。'));
   }
@@ -158,11 +201,12 @@ function avoidList(contact) {
 
 async function openCard(contact, occasion) {
   const tone = contact ? contact.tone : 'formal';
-  current = { contact, occasion, tone, body: composeTemplate(occasion, tone, avoidList(contact)), bgBlob: null, source: '範本' };
+  occasion = { ...occasion }; // 萬用卡的標題可以改，不要動到原本的資料
+  current = { contact, occasion, tone, body: composeTemplate(occasion, tone, avoidList(contact)), bgBlob: null, variant: Math.floor(Math.random() * Math.max(1, sceneCount(occasion.id))), source: READY };
   renderToday();
   $('#preview').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  if (aiReady && state.settings.useAI) {
-    newAIText();
+  if (useAI()) {
+    if (!themed()) newAIText();
     newAIImage(false);
   }
 }
@@ -174,9 +218,9 @@ function switchContact(id) {
   current.tone = c ? c.tone : 'formal';
   current.edited = null;
   current.body = composeTemplate(current.occasion, current.tone, avoidList(c));
-  current.source = '範本';
+  current.source = READY;
   renderPreview();
-  if (aiReady && state.settings.useAI) newAIText();
+  if (useAI() && !themed()) newAIText();
 }
 
 async function newAIText() {
@@ -187,9 +231,9 @@ async function newAIText() {
     c.body = await aiGreeting(c.occasion, c.contact ? c.contact.relation : '同事', c.tone);
     c.source = 'AI'; c.edited = null;
   } catch (e) {
-    toast(e && e.message === 'quota' ? '今天的免費 AI 額度用完了，早上 8 點會恢復，先用內建的' : 'AI 暫時寫不出來，先用範本');
+    aiFailed(e, '問候語');
     c.body = composeTemplate(c.occasion, c.tone, avoidList(c.contact));
-    c.source = '範本'; c.edited = null;
+    c.source = READY; c.edited = null;
   }
   setBusy('text', false);
   if (current === c) renderPreview();
@@ -202,7 +246,8 @@ async function newAIImage(fresh) {
   try {
     c.bgBlob = await aiBackground(c.occasion, { fresh, style: state.settings.imageStyle || 'watercolor' });
   } catch (e) {
-    toast(e && e.message === 'quota' ? '今天的免費 AI 額度用完了，早上 8 點會恢復，先用內建的' : 'AI 暫時畫不出來，先用內建插畫');
+    aiFailed(e, '插畫');
+    if (fresh) { c.bgBlob = null; c.variant++; }
   }
   setBusy('image', false);
   if (current === c) renderPreview();
@@ -211,6 +256,26 @@ async function newAIImage(fresh) {
 const busy = { text: false, image: false };
 function setBusy(k, v) { busy[k] = v; const s = $('#busy'); if (s) s.textContent = busyText(); }
 const busyText = () => (busy.text && busy.image ? 'AI 正在寫問候語和畫圖…' : busy.text ? 'AI 正在寫問候語…' : busy.image ? 'AI 正在畫背景，要等幾秒…' : '');
+
+// 萬用卡選了「生日快樂」這類標題時，用對應主題的句子；AI 不知道標題，寫出來會對不上
+const themed = () => current.occasion.id === 'any' && current.occasion.wish !== THEMES[0].title;
+function setTitle(t) {
+  current.occasion.wish = t;
+  current.body = composeTemplate(current.occasion, current.tone, avoidList(current.contact));
+  current.source = READY; current.edited = null;
+  return renderPreview();
+}
+function changeText() {
+  if (useAI() && !themed()) return newAIText();
+  current.body = composeTemplate(current.occasion, current.tone, [...avoidList(current.contact), current.body]);
+  current.source = READY; current.edited = null;
+  return renderPreview();
+}
+function changeImage() {
+  if (useAI()) return newAIImage(true);
+  current.bgBlob = null; current.variant++;
+  return renderPreview();
+}
 
 function greetingText() {
   return fullGreeting(current.contact ? current.contact.name : '', current.tone, current.body);
@@ -226,12 +291,18 @@ async function renderPreview() {
     clearTimeout(renderPreview.t);
     renderPreview.t = setTimeout(() => drawCurrent(canvas), 300); // 改字時圖片上的字跟著更新
   } }, current.edited || greetingText());
-  box.replaceChildren(
+  box.replaceChildren(...[
     el('h2', {}, '問候卡預覽', el('small', {}, `　${occasion.name}${occasion.date ? '・' + fmtDate(occasion.date) : ''}`)),
     state.contacts.length ? el('label', { class: 'stylepick' }, '給誰',
       el('select', { 'aria-label': '給誰', onchange: (e) => switchContact(e.target.value) },
         el('option', { value: '', selected: !contact }, '不指定'),
         state.contacts.map((c) => el('option', { value: c.id, selected: contact && c.id === contact.id }, c.name)))) : null,
+    occasion.id === 'any' ? el('div', { class: 'title' },
+      el('label', {}, '卡片標題（可以自己打）', el('input', { value: occasion.wish, maxlength: 12, oninput: (e) => {
+        occasion.wish = e.target.value.trim() || THEMES[0].title;
+        clearTimeout(renderPreview.t); renderPreview.t = setTimeout(() => drawCurrent(canvas), 300);
+      } })),
+      el('div', { class: 'actions' }, THEMES.map((t) => el('button', { class: `pill${t.title === occasion.wish ? ' dark' : ''}`, onclick: () => setTitle(t.title) }, t.title)))) : null,
     canvas,
     el('p', { class: 'muted', id: 'busy' }, busyText()),
     text,
@@ -240,32 +311,48 @@ async function renderPreview() {
       clearTimeout(renderPreview.t);
       renderPreview.t = setTimeout(() => drawCurrent(canvas), 300);
     } })),
-    el('p', { class: 'muted small' }, current.source === 'AI' ? '這句是 AI 寫的，名字由這台裝置自己加上。' : '這句是用內建範本組出來的。'),
+    fontPicker(() => drawCurrent(canvas)),
+    el('label', {}, '卡片上的日期', el('select', { onchange: (e) => { state.settings.dateStyle = e.target.value; persist(); drawCurrent(canvas); } },
+      [['solar', '國曆'], ['both', '國曆＋農曆'], ['none', '不印日期']].map(([v, t]) => el('option', { value: v, selected: v === (state.settings.dateStyle || 'solar') }, t)))),
+    el('p', { class: 'muted small' }, current.source === 'AI' ? '這句是 AI 寫的，名字由這台裝置自己加上。' : '這句是事先寫好的，不花 AI 額度。'),
     el('div', { class: 'actions' },
-      el('button', { class: 'pill', onclick: () => (aiReady && state.settings.useAI ? newAIText() : (current.body = composeTemplate(occasion, current.tone, avoidList(contact)), current.edited = null, renderPreview())) }, '換一句'),
-      aiReady && state.settings.useAI ? el('button', { class: 'pill', onclick: () => newAIImage(true) }, '換一張圖') : null,
-      aiReady && state.settings.useAI ? el('label', { class: 'stylepick' }, '畫風',
+      el('button', { class: 'pill', onclick: changeText }, '換一句'),
+      el('button', { class: 'pill', onclick: changeImage }, '換一張圖'),
+      useAI() ? el('label', { class: 'stylepick' }, '畫風',
         el('select', { 'aria-label': '畫風', onchange: (e) => { state.settings.imageStyle = e.target.value; persist(); newAIImage(false); } },
           STYLE_GROUPS.map(([g, opts]) => el('optgroup', { label: g },
-            opts.map(([v, t]) => el('option', { value: v, selected: v === (state.settings.imageStyle || 'watercolor') }, t)))))) : null,
+            opts.map(([v, t]) => el('option', { value: v, selected: v === (state.settings.imageStyle || 'watercolor') }, t))))))
+        : el('label', { class: 'stylepick' }, '畫風',
+          el('select', { 'aria-label': '畫風', onchange: (e) => { state.settings.artStyle = e.target.value; persist(); current.bgBlob = null; renderPreview(); } },
+            [['auto', `自動搭配（${ART_STYLES.find(([v]) => v === autoStyle(occasion.id, current.variant % sceneCount(occasion.id)))[1]}）`], ...ART_STYLES]
+              .map(([v, t]) => el('option', { value: v, selected: v === (state.settings.artStyle || 'auto') }, t)))),
       el('button', { class: 'pill', onclick: saveImage }, '存成圖片'),
       el('button', { class: 'pill', onclick: copyText }, '複製文字'),
       el('button', { class: 'pill dark', onclick: share }, '分享')),
-    el('button', { class: 'link', onclick: markSent }, contact ? `我傳給${contact.name}了，記下來` : ''),
-  );
+    contact ? el('button', { class: 'link', onclick: markSent }, `我傳給${contact.name}了，記下來`) : null,
+  ].filter(Boolean)); // 沒有的項目要拿掉，不然畫面會出現「null」字樣
   current.canvas = canvas;
   await drawCurrent(canvas);
 }
 
+let drawNo = 0;
 function drawCurrent(canvas) {
   if (!current) return null;
-  return renderCard(canvas, current.occasion, { background: current.bgBlob, subtitle: fmtDate(current.occasion.date || todayStr()), message: finalText(), signature: state.settings.signature || '' });
+  const no = ++drawNo;
+  return renderCard(canvas, current.occasion, { background: current.bgBlob, subtitle: cardDate(), message: finalText(), signature: state.settings.signature || '', variant: current.variant, artStyle: state.settings.artStyle || 'auto', font: state.settings.font || '', stale: () => no !== drawNo });
 }
 
+const fontPicker = (after) => el('label', {}, '卡片字體', el('select', { 'aria-label': '卡片字體', onchange: async (e) => { state.settings.font = e.target.value; persist(); await after(); } },
+  FONTS.map(([v, t, , note]) => el('option', { value: v, selected: v === (state.settings.font || '') }, note ? `${t}（${note}）` : t))));
+function cardDate() {
+  const d = current.occasion.date || todayStr(), how = state.settings.dateStyle || 'solar';
+  return how === 'none' ? '' : how === 'both' ? `${fmtDate(d)}・${lunarText(d)}` : fmtDate(d);
+}
+const cardName = () => (current.occasion.id === 'any' ? `${current.occasion.wish.replace(/[\\/:*?"<>|]/g, '')}卡` : `${current.occasion.name}問候卡`);
 const finalText = () => current.edited || greetingText();
 
 async function saveImage() {
-  download(await canvasBlob(current.canvas), `${current.occasion.name}問候卡.png`);
+  download(await canvasBlob(current.canvas), `${cardName()}.png`);
 }
 
 async function copyText() {
@@ -274,7 +361,7 @@ async function copyText() {
 
 async function share() {
   const blob = await canvasBlob(current.canvas);
-  const file = new File([blob], `${current.occasion.name}問候卡.png`, { type: 'image/png' });
+  const file = new File([blob], `${cardName()}.png`, { type: 'image/png' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file], text: finalText() }); } catch { /* 使用者取消 */ }
   } else {
@@ -286,7 +373,7 @@ async function share() {
 
 function markSent() {
   if (!current.contact) return;
-  state.sent.unshift({ id: uid(), contactId: current.contact.id, name: current.contact.name, occasion: current.occasion.name, date: todayStr(), body: current.body, text: finalText() });
+  state.sent.unshift({ id: uid(), contactId: current.contact.id, name: current.contact.name, occasion: current.occasion.id === 'any' ? current.occasion.wish : current.occasion.name, date: todayStr(), body: current.body, text: finalText() });
   state.sent = state.sent.slice(0, 500);
   persist();
   toast(`已記下：傳給${current.contact.name}`);
@@ -355,11 +442,13 @@ function renderSettings() {
   const view = $('#view'); view.replaceChildren();
   view.append(
     el('section', { class: 'card oat' }, el('h2', {}, 'AI'),
-      el('p', { class: aiReady ? '' : 'muted' }, aiReady ? 'AI 已連上。' : 'AI 還沒連上，現在用內建範本和插畫。'),
+      el('p', { class: aiReady ? '' : 'muted' }, aiReady ? 'AI 已連上。免費額度用完時，會自動改用事先準備好的問候語和插畫。' : 'AI 還沒連上，現在用事先準備好的問候語和插畫。'),
       el('label', { class: 'inline' }, el('input', { type: 'checkbox', checked: state.settings.useAI, onchange: (e) => { state.settings.useAI = e.target.checked; persist(); } }), '用 AI 寫問候語和畫背景'),
       el('p', { class: 'muted small' }, '送給 AI 的只有「哪個節日或天氣、對方是什麼關係、正式或輕鬆」，不會送出名字、城市或任何聯絡人資料。')),
     el('section', { class: 'card oat' }, el('h2', {}, '署名'),
       el('label', {}, '每張問候卡都會印上這個署名', el('input', { value: state.settings.signature || '', maxlength: 30, placeholder: '例如 小麒、行銷部 王小明', oninput: (e) => { state.settings.signature = e.target.value; persist(); } }))),
+    el('section', { class: 'card oat' }, el('h2', {}, '卡片字體'), fontPicker(() => {}),
+      el('p', { class: 'muted small' }, '都是可以免費使用的開源字體。第一次使用要下載，請稍等幾秒。')),
     el('section', { class: 'card plain' }, el('h2', {}, '資料'),
       el('p', { class: 'muted small' }, '聯絡人和傳過的紀錄只存在這台裝置的瀏覽器裡。清除瀏覽器資料或換手機前，先下載備份。'),
       el('div', { class: 'actions' },
@@ -368,7 +457,25 @@ function renderSettings() {
           try { Object.assign(state, importBackup(await e.target.files[0].text())); persist(); toast('已還原'); renderSettings(); } catch (err) { toast(err.message || '還原失敗'); }
         } })),
         el('button', { class: 'pill ghost', onclick: async () => { await clearImages(); toast('已清除存起來的 AI 圖片'); } }, '清除存起來的圖片'))),
+    el('section', { class: 'card plain' }, el('h2', {}, '關於'),
+      el('div', { class: 'actions' },
+        el('button', { class: 'pill', onclick: renderPrivacy }, '隱私權政策'),
+        el('button', { class: 'pill', onclick: renderLicenses }, '第三方授權清單'))),
   );
+}
+
+function renderDoc(title, ...body) {
+  $('#view').replaceChildren(el('section', { class: 'card plain doc' },
+    el('button', { class: 'pill', onclick: () => go('settings') }, '‹ 回設定'), el('h2', { tabindex: -1 }, title), ...body));
+  window.scrollTo(0, 0); $('.doc h2').focus();
+}
+function renderPrivacy() {
+  renderDoc('隱私權政策', el('p', { class: 'muted small' }, `更新日期：${UPDATED}`),
+    ...PRIVACY.flatMap(([h, ps]) => [el('h3', {}, h), ps.length > 1 ? el('ul', { class: 'dots' }, ps.map((p) => el('li', {}, p))) : el('p', {}, ps[0])]));
+}
+function renderLicenses() {
+  renderDoc('第三方授權清單', el('p', {}, '問候小幫手使用了下列字體、資料和服務，謝謝這些作者。'),
+    ...LICENSES.flatMap(([h, items]) => [el('h3', {}, h), el('ul', { class: 'sent' }, items.map(([n, d, url, t]) => el('li', {}, el('b', {}, n), el('p', {}, d, url ? '　' : '', url ? el('a', { href: url, target: '_blank', rel: 'noopener' }, t) : null))))]));
 }
 
 // ---------- 導覽 ----------
@@ -380,6 +487,6 @@ function go(name) {
 }
 
 document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click', () => go(b.dataset.view)));
-$('#date').textContent = fmtDate(todayStr());
+$('#date').textContent = `${fmtDate(todayStr())}・${lunarText(todayStr())}`;
 
 fetch('/api/health').then((r) => (r.ok ? r.json() : null)).then((d) => { aiReady = Boolean(d && d.ai); }).catch(() => {}).finally(() => go('today'));

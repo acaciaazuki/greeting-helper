@@ -1,6 +1,8 @@
 // 問候卡圖片：背景（AI 畫的或內建插畫）＋網頁自己疊上中文字。
 // AI 畫的中文常會錯字，所以字一律由這裡畫上去。
 import { getImage, putImage } from './store.js';
+import { paintScene } from './scenes.js';
+import { fontStack, isSingleWeight, loadFont } from './fonts.js';
 
 export const W = 1080;
 export const H = 1350;
@@ -14,7 +16,7 @@ const PALETTES = {
 };
 
 function paletteFor(o) {
-  if (o.kind === 'weather') return PALETTES[o.id];
+  if (o.kind === 'weather') return PALETTES[o.id] || PALETTES.rain;
   if (o.kind === 'term' && o.id !== 'dongzhi') return PALETTES.term;
   return PALETTES.holiday;
 }
@@ -97,7 +99,8 @@ const MOTIF_OF = {
 };
 
 // compact：上下都有字卡時，把插畫縮小放在中間
-export function paintPlaceholder(ctx, occasion, compact = false) {
+export function paintPlaceholder(ctx, occasion, compact = false, variant = 0, artStyle = 'auto') {
+  if (paintScene(ctx, occasion.id, variant, artStyle)) return; // 事先畫好的插畫；沒有時才用下面的簡單圖案
   const p = paletteFor(occasion);
   const g = ctx.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, p.bg1); g.addColorStop(1, p.bg2);
@@ -165,7 +168,8 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
 
-const FONT = '"Noto Serif TC", "Songti TC", "PMingLiU", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", serif';
+// 目前卡片用的字體；開源字體只有一種粗細，標題就不加粗，避免瀏覽器硬加粗變醜
+let FONT = fontStack(''), BOLD = 600;
 
 // 中文斷行：一個字一個字量寬度，標點不放在行首
 const NO_START = '，。、！？；：」』）,.!?;:)';
@@ -184,27 +188,27 @@ export function wrapText(ctx, text, maxWidth) {
 }
 
 // 畫出整張卡：背景＋大字祝福＋小字日期＋下方的問候語。字全部由網頁畫，不會有錯字。
-export async function renderCard(canvas, occasion, { background = null, subtitle = '', message = '', signature = '' } = {}) {
+export async function renderCard(canvas, occasion, { background = null, subtitle = '', message = '', signature = '', variant = 0, artStyle = 'auto', font = '', stale = null } = {}) {
+  const wish = occasion.wish || occasion.name;
+  const ok = await loadFont(font, wish + subtitle + message + signature + '——');
+  FONT = fontStack(ok ? font : ''); BOLD = ok && isSingleWeight(font) ? 400 : 600;
+  const bgImage = background ? await loadImg(background).catch(() => null) : null;
+  if (stale && stale()) return canvas; // 等字體下載時使用者又改了設定，舊的就不畫了
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
   const hasMsg = Boolean(message && message.trim());
-  if (background) {
-    try { drawCover(ctx, await loadImg(background)); } catch { paintPlaceholder(ctx, occasion, hasMsg); }
-  } else {
-    paintPlaceholder(ctx, occasion, hasMsg);
-  }
+  if (bgImage) drawCover(ctx, bgImage); else paintPlaceholder(ctx, occasion, hasMsg, variant, artStyle);
   const p = paletteFor(occasion);
   ctx.textBaseline = 'middle';
 
   // 上方：大字祝福和日期（半透明米白底，任何背景都看得清楚）
-  const top = background || hasMsg ? 80 : 470;
+  const top = 80;
   ctx.fillStyle = 'rgba(244, 241, 236, 0.82)';
   roundRect(ctx, 140, top, 800, 270, 48); ctx.fill();
   ctx.fillStyle = p.ink; ctx.textAlign = 'center';
-  const wish = occasion.wish || occasion.name;
   let size = 124;
-  ctx.font = `600 ${size}px ${FONT}`;
-  while (ctx.measureText(wish).width > 700 && size > 60) { size -= 6; ctx.font = `600 ${size}px ${FONT}`; }
+  ctx.font = `${BOLD} ${size}px ${FONT}`;
+  while (ctx.measureText(wish).width > 700 && size > 60) { size -= 6; ctx.font = `${BOLD} ${size}px ${FONT}`; }
   ctx.fillText(wish, W / 2, top + (subtitle ? 115 : 135));
   if (subtitle) {
     ctx.fillStyle = '#8A827C'; ctx.font = `400 38px ${FONT}`;
