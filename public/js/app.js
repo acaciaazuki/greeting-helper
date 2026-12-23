@@ -1,5 +1,5 @@
 import { todayStr, occasionsOn, upcoming, addDays, weekday, hasLunarData, occasionsOfYear } from './holidays.js';
-import { load, uid, exportBackup, importBackup, clearImages } from './store.js';
+import { load, uid, exportBackup, importBackup, clearImages, openStore, onSaveFailed } from './store.js';
 import { RELATIONS, TONES, WEATHER_OCCASIONS, composeTemplate, fullGreeting, aiGreeting, anyCard } from './greetings.js';
 import { cityWeather, normalizeCity } from './weather.js';
 import { renderCard, aiBackground, canvasBlob, STYLE_GROUPS } from './card.js';
@@ -9,9 +9,12 @@ import { THEMES } from './library.js';
 import { lunarOf, LUNAR_MIN, LUNAR_MAX } from './lunar.js';
 import { FONTS, pickFont } from './fonts.js';
 import { PRIVACY, LICENSES, UPDATED } from './legal.js';
-import { account, init, persist, retry, login, logout, removeCloud, moveLegacy } from './account.js';
+import { account, init, persist, retry, login as goLogin, logout, removeCloud, moveLegacy } from './account.js';
 import { icsFor } from './ics.js';
+import { isNative } from './device.js';
+import { startPwa, installState, install, canSaveFont, saveFont } from './pwa.js';
 
+const readable = await openStore(); // iOS App 要先把檔案讀進來
 const state = load();
 const $ = (sel, root = document) => root.querySelector(sel);
 const el = (tag, attrs = {}, ...kids) => {
@@ -45,6 +48,11 @@ function toast(msg) {
 }
 
 function download(blob, name) {
+  if (isNative()) { // App 裡不能直接下載，改開 iOS 的分享選單，可以存到相簿或「檔案」
+    const files = [new File([blob], name, { type: blob.type })];
+    if (navigator.canShare?.({ files })) navigator.share({ files }).catch(() => {}); else toast('這台裝置沒辦法存檔');
+    return;
+  }
   const a = el('a', { href: URL.createObjectURL(blob), download: name });
   document.body.append(a); a.click(); a.remove();
 }
@@ -449,19 +457,24 @@ function renderSent() {
 
 // ---------- 帳號 ----------
 const LOCK = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
-const STATUS = { saved: '已存到 Google 帳號', saving: '儲存中…', failed: '還沒存到，請重試', expired: '登入過期，請重新登入', full: 'Google 帳號空間滿了，存不進去', large: '資料太多，存不進去' };
+const STATUS = { saved: '已存到 Google 帳號', saving: '儲存中…', failed: '還沒存到，請重試', expired: '登入過期，請重新登入', full: 'Google 帳號空間滿了，存不進去', large: '資料太多，存不進去', offline: '沒有網路', device: '讀不到資料' };
+const login = () => (navigator.onLine ? goLogin() : toast('要連上網路才能登入'));
 function renderAccount() {
   const box = $('#account');
-  if (account.enabled && !account.email) { box.replaceChildren(el('button', { class: 'pill dark', onclick: login }, '用 Google 登入')); return; }
+  const offline = account.status === 'offline';
+  if (account.enabled && !account.email && !offline) { box.replaceChildren(el('button', { class: 'pill dark', onclick: login }, '用 Google 登入')); return; }
   const chip = el('span', { class: 'lock', role: 'status' }); chip.innerHTML = LOCK;
-  chip.append(account.email ? STATUS[account.status] : '資料只在這台裝置');
+  chip.append(account.email || account.mode === 'error' ? STATUS[account.status] : '資料只在這台裝置');
   box.replaceChildren(chip);
 }
 // 頁面最上方的提醒。needLogin：這一頁的內容要登入才會保存
 function notices(needLogin = false) {
   const out = [], card = (...k) => out.push(el('section', { class: 'card oat notice', role: 'status' }, ...k));
-  if (account.mode === 'error') card(el('h2', {}, account.status === 'expired' ? '登入過期了' : '讀不到您的資料'), el('p', {}, account.status === 'expired' ? '請重新登入，您的資料都還在 Google 帳號裡。' : '暫時連不上 Google。您的資料沒有不見，請稍後再試。還是可以先做卡片。'),
-    el('div', { class: 'actions' }, account.status === 'expired' ? el('button', { class: 'pill dark', onclick: login }, '重新登入') : el('button', { class: 'pill dark', onclick: () => location.reload() }, '再試一次')));
+  const reload = el('button', { class: 'pill dark', onclick: () => location.reload() }, '再試一次');
+  if (account.status === 'offline') card(el('h2', {}, '現在沒有網路'), el('p', {}, '還是可以做卡片、看月曆。聯絡人和紀錄存在 Google 帳號裡，連上網路後就會出現。'), el('div', { class: 'actions' }, reload));
+  else if (account.status === 'device') card(el('h2', {}, '讀不到這支手機裡的資料'), el('p', {}, '資料檔還在，只是現在打不開，請再試一次。為了不蓋掉原本的資料，暫時不能修改聯絡人；還是可以做卡片。'), el('div', { class: 'actions' }, reload));
+  else if (account.mode === 'error') card(el('h2', {}, account.status === 'expired' ? '登入過期了' : '讀不到您的資料'), el('p', {}, account.status === 'expired' ? '請重新登入，您的資料都還在 Google 帳號裡。' : '暫時連不上 Google。您的資料沒有不見，請稍後再試。還是可以先做卡片。'),
+    el('div', { class: 'actions' }, account.status === 'expired' ? el('button', { class: 'pill dark', onclick: login }, '重新登入') : reload));
   else if (account.mode === 'cloud' && ['failed', 'expired', 'full', 'large'].includes(account.status)) card(el('p', {}, `${STATUS[account.status]}。先不要關掉網頁，剛才的修改還沒存好。`),
     el('div', { class: 'actions' }, el('button', { class: 'pill dark', onclick: account.status === 'expired' ? login : retry }, account.status === 'expired' ? '重新登入' : '重試')));
   if (account.legacy) card(el('h2', {}, '這台裝置有以前的資料'), el('p', {}, `有 ${account.legacy.contacts.length} 位聯絡人、${account.legacy.sent.length} 筆紀錄還存在這台裝置。要搬進 ${account.email} 嗎？搬完後，這台裝置上的就會刪除。`),
@@ -471,7 +484,7 @@ function notices(needLogin = false) {
   return out;
 }
 function accountCard() {
-  if (!account.enabled) return [];
+  if (!account.enabled || account.status === 'offline') return [];
   if (!account.email) return [el('section', { class: 'card rose' }, el('h2', {}, '帳號'), el('p', {}, account.mode === 'local' ? '登入後，這台裝置的聯絡人和紀錄可以搬到您自己的 Google 帳號，換裝置也能用。' : '登入後，聯絡人、傳過的紀錄和設定會存在您自己的 Google 帳號，換裝置也能用。沒登入也可以做卡片。'),
     el('div', { class: 'actions' }, el('button', { class: 'pill dark', onclick: login }, '用 Google 登入')),
     el('p', { class: 'muted small' }, 'Google 會問您是否允許「查看及管理這個應用程式在您雲端硬碟中的設定資料」，請打勾。這個網站看不到您其他的檔案。'))];
@@ -494,6 +507,30 @@ function ask(text, yes) {
   });
 }
 
+// ---------- 安裝與離線 ----------
+const INSTALL = {
+  installed: '已經安裝好了，現在就是 App 版。',
+  prompt: '安裝後會有自己的圖示和視窗，像一般的 App 一樣打開。',
+  ios: '在 iPhone 或 iPad 上：用 Safari 打開，按「分享」，再選「加入主畫面」。',
+  mac: '在 Mac 的 Safari：按上方選單的「檔案」，再選「加入 Dock」。',
+  other: '想裝到桌面：用 Chrome 或 Edge 打開，按網址列右邊的安裝圖示。已經裝過的話，直接從桌面打開就好。不安裝也能照常使用。',
+};
+function installCard() {
+  const way = installState();
+  if (way === 'native') return null;
+  return el('section', { class: 'card sage', id: 'install' }, el('h2', {}, '安裝與離線使用'), el('p', {}, INSTALL[way]),
+    way === 'prompt' ? el('div', { class: 'actions' }, el('button', { class: 'pill dark', onclick: install }, '安裝到這台裝置')) : null,
+    el('p', { class: 'muted small' }, '打開過一次之後，沒有網路也能看月曆、用內建的問候語和插畫做卡片。AI、天氣、登入和儲存到 Google 帳號需要網路。'),
+    canSaveFont() ? [el('p', { class: 'muted small' }, '字體平常只下載用到的字。先下載整套（約 2～10 MB），沒有網路時每個字也都會是選好的字體。'),
+      el('div', { class: 'actions' }, el('button', { class: 'pill', onclick: keepFont }, `下載「${pickFont(state.settings.font)[1]}」`))] : null);
+}
+async function keepFont(e) {
+  const b = e.currentTarget, name = pickFont(state.settings.font)[1];
+  b.disabled = true;
+  try { await saveFont(state.settings.font, (n) => { b.textContent = `下載中 ${n}%`; }); b.textContent = `「${name}」已下載`; toast('下載好了，沒有網路也能用這個字體'); }
+  catch { b.disabled = false; b.textContent = '再試一次'; toast('字體沒有下載完成，請確認網路和裝置空間'); }
+}
+
 // ---------- 設定 ----------
 function renderSettings() {
   const view = $('#view'); view.replaceChildren(...notices());
@@ -505,14 +542,17 @@ function renderSettings() {
       el('p', { class: 'muted small' }, '送給 AI 的只有「哪個節日或天氣、對方是什麼關係、正式或輕鬆」，不會送出名字、城市或任何聯絡人資料。')),
     el('section', { class: 'card oat' }, el('h2', {}, '署名'),
       el('label', {}, '每張問候卡都會印上這個署名', el('input', { value: state.settings.signature || '', maxlength: 30, placeholder: '例如 小麒、行銷部 王小明', oninput: (e) => { state.settings.signature = e.target.value; persist(); } }))),
-    el('section', { class: 'card oat' }, el('h2', {}, '卡片字體'), fontPicker(() => {}),
+    el('section', { class: 'card oat' }, el('h2', {}, '卡片字體'), fontPicker(() => $('#install')?.replaceWith(installCard())),
       el('p', { class: 'muted small' }, '都是可以免費商用的開源字體。第一次使用要下載，請稍等幾秒。注音是自動標的，多音字請再檢查一次。')),
+    installCard() || '',
     el('section', { class: 'card plain' }, el('h2', {}, '資料'),
       el('p', { class: 'muted small' }, account.mode === 'cloud' ? '聯絡人和傳過的紀錄存在您的 Google 帳號裡，換裝置登入就能用。也可以另外下載一份備份；下載的檔案會留在這台裝置，登出時不會刪除。'
+        : account.mode === 'error' ? '現在讀不到您的資料，所以暫時不能下載備份或還原。'
+        : isNative() ? '聯絡人和傳過的紀錄存在這支手機的 App 裡，刪除 App 就會一起刪除。換手機前，先下載備份。'
         : account.mode === 'local' ? '聯絡人和傳過的紀錄只存在這台裝置的瀏覽器裡。清除瀏覽器資料或換手機前，先下載備份。' : '現在沒有登入，聯絡人和紀錄關掉網頁就會消失。'),
       el('div', { class: 'actions' },
-        el('button', { class: 'pill', onclick: () => download(exportBackup(state), `問候小幫手備份-${todayStr()}.json`) }, '下載備份'),
-        el('label', { class: 'pill' }, '從備份還原', el('input', { type: 'file', accept: 'application/json', hidden: true, onchange: async (e) => {
+        account.mode === 'error' ? null : el('button', { class: 'pill', onclick: () => download(exportBackup(state), `問候小幫手備份-${todayStr()}.json`) }, '下載備份'),
+        account.mode === 'error' ? null : el('label', { class: 'pill' }, '從備份還原', el('input', { type: 'file', accept: 'application/json', hidden: true, onchange: async (e) => {
           try { Object.assign(state, importBackup(await e.target.files[0].text())); persist(); toast('已還原'); renderSettings(); } catch (err) { toast(err.message || '還原失敗'); }
         } })),
         el('button', { class: 'pill ghost', onclick: async () => { await clearImages(); toast('已清除存起來的 AI 圖片'); } }, '清除存起來的圖片'))),
@@ -530,7 +570,7 @@ function renderDoc(title, ...body) {
 }
 function renderPrivacy() {
   renderDoc('隱私權政策', el('p', { class: 'muted small' }, `更新日期：${UPDATED}`),
-    ...PRIVACY(account.enabled).flatMap(([h, ps]) => [el('h3', {}, h), ps.length > 1 ? el('ul', { class: 'dots' }, ps.map((p) => el('li', {}, p))) : el('p', {}, ps[0])]));
+    ...PRIVACY(account.enabled, isNative()).flatMap(([h, ps]) => [el('h3', {}, h), ps.length > 1 ? el('ul', { class: 'dots' }, ps.map((p) => el('li', {}, p))) : el('p', {}, ps[0])]));
 }
 function renderLicenses() {
   renderDoc('第三方授權清單', el('p', {}, '問候小幫手使用了下列字體、資料和服務，謝謝這些作者。'),
@@ -551,14 +591,30 @@ document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click
 $('#date').replaceChildren(...[fmtDate(todayStr()), lunarText(todayStr())].map((t) => el('span', {}, t))); // 分成兩段，手機上不會斷在字中間
 
 const LOGIN_MSG = { ok: '已登入', cancel: '沒有登入', failed: '登入沒有成功，請再試一次', scope: '沒有勾選儲存權限，所以沒辦法登入。請再登入一次，並把那個選項打勾', out: '已登出，這台裝置沒有留下資料', deleted: '已刪除雲端資料並登出' };
-const health = fetch('/api/health').then((r) => (r.ok ? r.json() : null)).then((d) => { aiReady = Boolean(d && d.ai); }).catch(() => {});
-Promise.all([health, init(state, (what) => {
+const checkAI = async () => {
+  if (isNative()) return; // App 還沒有連到伺服器，只用內建的問候語和插畫
+  aiReady = await fetch('/api/health').then((r) => (r.ok ? r.json() : null)).then((d) => Boolean(d && d.ai)).catch(() => false);
+};
+const typing = () => document.activeElement?.matches('input, textarea, select');
+const changed = (what) => {
   renderAccount();
   // 別台裝置有新內容，或存檔出問題時重畫；正在打字或做卡片就先不打斷
-  if (what === 'data' && !current && !document.activeElement?.matches('input, textarea, select')) go(shown);
+  if (what === 'data' && !current && !typing()) go(shown);
   if (what === 'status' && ['failed', 'expired', 'full', 'large'].includes(account.status)) toast(STATUS[account.status]);
-})]).finally(() => {
+};
+onSaveFailed(() => toast(account.mode === 'error' ? STATUS.device : '這台裝置存不進去，請確認還有空間，或先下載備份'));
+startPwa(() => { const box = $('#install'); if (box) box.replaceWith(installCard()); });
+Promise.all([checkAI(), init(state, changed, readable)]).finally(() => {
   renderAccount(); go('today');
   const r = new URLSearchParams(location.search).get('login');
   if (r) { history.replaceState(null, '', location.pathname); if (LOGIN_MSG[r]) toast(LOGIN_MSG[r]); }
+});
+
+// 斷網時改用內建內容；連上後把剛才沒讀到、沒存到的補上
+addEventListener('offline', () => { aiReady = false; });
+addEventListener('online', async () => {
+  await checkAI();
+  const was = account.status === 'offline';
+  if (was) { await init(state, changed); renderAccount(); } else if (account.mode === 'cloud' && account.status === 'failed') await retry();
+  if (!current && !typing() && (was || shown === 'today')) VIEWS[shown]();
 });

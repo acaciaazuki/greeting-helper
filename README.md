@@ -13,6 +13,8 @@
 - **問候語**：AI 可以每次寫新的；額度用完或沒連上時，改用事先寫好的 366 句。
 - **圖片**：AI 可以畫 34 種畫風；沒有 AI 時用內建的 145 張插畫，主角都不重複，可套 10 種畫風。
 - **Google 登入**：聯絡人、紀錄和設定存在使用者自己的 Google 帳號，換裝置也能用；登出後這台裝置不留資料。沒登入也能做卡片。
+- **電腦版 App 和離線使用**：可以安裝到桌面或手機主畫面；打開過一次後，沒有網路也能看月曆、用內建的問候語和插畫做卡片。
+- **iOS App（製作中）**：資料存成 App 的檔案。目前用內建的問候語和插畫，還沒有 AI 和 Google 登入。
 - **卡片設定**：14 種可商用的開源字體、署名、國曆或農曆日期。
 
 ## 隱私
@@ -20,6 +22,8 @@
 - 登入後，資料存在使用者 Google 雲端硬碟的「應用程式資料」隱藏空間。小伺服器只負責轉送，沒有資料庫、不留副本。
 - 登入憑證加密後放在 HttpOnly Cookie，網頁程式讀不到；登出時清除 Cookie、圖片和其他本機資料。
 - 沒登入時，輸入的內容關掉網頁就消失。還沒設定登入功能時，資料只存在使用者的瀏覽器。
+- 離線用的快取只有網站程式、圖示和字體，不存 `/api/` 的內容。登入的人沒有網路時看不到聯絡人，也不能修改，連上後會自動出現。
+- iOS App 的資料在 `Library/greeting-helper/`，會跟著使用者自己的 iCloud 備份。
 - AI 只收到場合、關係、語氣和畫風的選項，不會收到名字、城市或卡片文字。
 - 天氣查詢只送出城市的座標；不在內建清單的城市，會先送出城市名稱查座標。
 - 完整內容在網站的「設定 → 隱私權政策」，原始文字在 `public/js/legal.js`；給 Google 審查用的獨立網址是 `/privacy`。
@@ -35,6 +39,11 @@
 | `public/js/library.js`、`public/js/greetings.js` | 事先寫好的問候語、挑選問候語和呼叫 AI |
 | `public/js/lunar.js`、`public/js/holidays.js` | 農曆換算、節日和節氣 |
 | `public/js/weather.js`、`public/js/ics.js`、`public/js/store.js` | 天氣、行事曆檔、裝置內的儲存 |
+| `public/sw.js`、`public/js/pwa.js` | 離線使用、安裝到桌面、下載整套字體 |
+| `public/js/device.js` | iOS App 的檔案儲存 |
+| `public/manifest.webmanifest`、`public/icons/` | App 的名稱和圖示（台灣羊桃的白花裝在粉色信封裡）；原圖是 `icon.svg`，改了要重新產生各尺寸 PNG 和 `app/` 裡的 iOS 圖示 |
+| `app/` | iOS App 專案（Capacitor），網頁直接用 `public/`；套件只裝在這裡，不影響網站部署 |
+| `.github/workflows/ios.yml` | 在 GitHub 的 Mac 上建置 iOS App，並用模擬器檢查儲存 |
 | `public/js/account.js`、`src/account.js` | 登入、同步、登出（網頁端、伺服器端） |
 | `public/privacy.html` | 獨立的隱私權政策頁 |
 | `public/js/fonts.js`、`public/fonts/` | 字體清單、字體檔 |
@@ -48,7 +57,8 @@
 ```sh
 node tests/holidays.test.mjs   # 節日和節氣日期
 node tests/account.test.mjs    # 登入、存檔、衝突和登出
-node tests/library.test.mjs    # 問候語是否齊全、插畫主角和畫風有沒有重複
+node tests/library.test.mjs    # 問候語是否齊全、插畫主角和畫風有沒有重複、離線清單是否齊全
+node tests/device.test.mjs     # iOS 檔案儲存、安裝方式
 ```
 
 ## 上線
@@ -57,6 +67,8 @@ node tests/library.test.mjs    # 問候語是否齊全、插畫主角和畫風�
 
 1. Cloudflare 後台 → Workers & Pages → 建立應用程式 → 匯入存放庫，選 `greeting-helper`。
 2. 建置指令留空，部署指令用 `npx wrangler deploy`。
+
+其他分支推送後會自動產生預覽網址，設定在 `wrangler.jsonc` 的 `previews`；正式網站新增綁定時，這裡也要一起加。預覽網址沒有設定登入密鑰時，登入按鈕會隱藏。
 
 ### 開啟 Google 登入
 
@@ -71,8 +83,27 @@ node tests/library.test.mjs    # 問候語是否齊全、插畫主角和畫風�
 
 要換 AI 模型，可以在 Cloudflare 設定環境變數 `TEXT_MODEL`、`IMAGE_MODEL`、`CHECK_MODEL`。免費方案每天有固定的 AI 額度，用完後網站會自動改用內建內容。
 
+## iOS App
+
+需要 Mac、最新版 Xcode 和 Node.js 22 以上。第一次先安裝套件：
+
+```sh
+cd app && npm install
+```
+
+每次改完網頁後，同步並打開 Xcode：
+
+```sh
+npm run sync && npm run open
+```
+
+- 聯絡人、紀錄和設定存在 `Library/greeting-helper/state.json`。先寫暫存檔再改名；壞掉的檔案另存成 `.corrupt-<時間>`；檔案讀不到時停止存檔，不會蓋掉原本的資料。
+- App 編號是 `app.greetinghelper`（`app/capacitor.config.json` 和 Xcode 專案），上架後不能改。
+- 上架前還要做：加入 Apple Developer Program、在 Xcode 選 Team、加上隱私清單 `PrivacyInfo.xcprivacy`、用實體 iPhone 測試分享和存檔。
+
 ## 注意事項
 
+- `public/` 新增檔案時，要加進 `public/sw.js` 的 `SHELL`（字體不用），否則離線時會缺檔案。字體檔會一直留在使用者的瀏覽器，更換內容時要改檔名。
 - 農曆表到 2050 年，之後要在 `public/js/lunar.js` 補上。
 - Open-Meteo 免費版只能非商業使用；網站要收費或放廣告前，要改用付費方案。
 - 功能如果會多傳資料或多用第三方服務，`public/js/legal.js` 要一起改。

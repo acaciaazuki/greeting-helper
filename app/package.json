@@ -1,0 +1,17 @@
+{
+  "name": "greeting-helper-app",
+  "private": true,
+  "description": "問候小幫手 iOS App（Capacitor）。網頁檔案直接用 ../public",
+  "scripts": {
+    "sync": "cap sync ios",
+    "open": "cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "^8.7.2",
+    "@capacitor/filesystem": "^8.1.7",
+    "@capacitor/ios": "^8.7.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.2"
+  }
+}

@@ -4,8 +4,8 @@ import { FONTS, EMOJI, fontFolder } from './fonts.js';
 export const UPDATED = '2026 年 12 月 23 日';
 const CONTACT = 'acacia.qiqi@gmail.com'; // 聯絡信箱
 
-// login：網站有沒有開啟 Google 登入
-export const PRIVACY = (login) => [
+// login：網站有沒有開啟 Google 登入；native：是不是 iOS App
+export const PRIVACY = (login, native = false) => [
   ['一句話說明', [login ? '您的聯絡人、傳過的紀錄和設定存在您自己的 Google 帳號裡。我們沒有資料庫，不會保留副本。' : '您的聯絡人、傳過的紀錄和署名只存在您自己的裝置裡，不會傳給我們，我們也看不到。']],
   ...(login ? [
     ['用 Google 登入', [
@@ -15,7 +15,7 @@ export const PRIVACY = (login) => [
       '登入狀態存在瀏覽器的一個加密 Cookie 裡，最長 180 天，只用來維持登入，不會用來追蹤。',
       '本網站使用和轉移從 Google API 取得的資訊，會遵守 Google API 服務使用者資料政策，包括其中的「有限使用」規定。這些資料只用來提供您看得到的功能，不會用於廣告、不會販售，也不會用來訓練 AI。']],
     ['存在您裝置裡的資料', [
-      '登入時：聯絡人和紀錄只暫時放在開啟中的網頁裡；AI 畫過的背景圖會存在瀏覽器，方便重複使用。',
+      '登入時：聯絡人和紀錄只暫時放在開啟中的網頁裡，沒有網路時看不到；AI 畫過的背景圖會存在瀏覽器，方便重複使用。',
       '登出後：登入 Cookie、背景圖和其他資料都會從這台裝置清除。您自己下載的圖片、行事曆檔和備份檔不會自動刪除。',
       '沒有登入時：可以做卡片，但輸入的內容關掉網頁就會消失。',
       '登入功能推出前存在這台裝置的舊資料，會保留到您選擇搬進帳號或刪除為止。']],
@@ -23,11 +23,13 @@ export const PRIVACY = (login) => [
     '聯絡人的稱呼、關係、語氣、城市和提醒類別。',
     '傳過的問候紀錄、署名，以及畫風、字體等設定。',
     'AI 畫過的背景圖，存起來是為了重複使用。',
-    '這些資料存在瀏覽器的儲存空間（localStorage 和 IndexedDB）。清除瀏覽器資料、換手機或換瀏覽器後就會消失，請先到「設定」下載備份。備份檔裡有聯絡人資料，請自行妥善保管。']]]),
+    native ? '這些資料存在 App 自己的檔案裡（AI 圖片除外），其他 App 讀不到。如果您開啟了 iPhone 的 iCloud 備份，檔案會跟著備份到您自己的 iCloud。刪除 App 就會一起刪除，換手機前請先到「設定」下載備份。備份檔裡有聯絡人資料，請自行妥善保管。'
+      : '這些資料存在瀏覽器的儲存空間（localStorage 和 IndexedDB）。清除瀏覽器資料、換手機或換瀏覽器後就會消失，請先到「設定」下載備份。備份檔裡有聯絡人資料，請自行妥善保管。']]]),
+  ...(native ? [] : [['離線使用', ['為了在沒有網路時也能打開，瀏覽器會存一份網站的程式、圖示和用過的字體，並記下這個網站有沒有登入功能。裡面沒有聯絡人、紀錄或帳號資料，登出後也會留著；清除瀏覽器裡這個網站的資料就會刪除。']]]),
   ['會傳到網路上的資料', [
-    'AI 問候語和 AI 圖片：只送出場合、關係、語氣和畫風的選項，不會送出姓名、城市、署名、卡片標題或您修改過的文字。這些選項由 Cloudflare Workers AI 處理。',
+    ...(native ? [] : ['AI 問候語和 AI 圖片：只送出場合、關係、語氣和畫風的選項，不會送出姓名、城市、署名、卡片標題或您修改過的文字。這些選項由 Cloudflare Workers AI 處理。']),
     '天氣：台灣縣市會換算成座標後送到 Open-Meteo 查詢；其他城市會先把城市名稱送到 Open-Meteo 查座標。不會送出這個城市屬於哪位聯絡人。沒有聯絡人填城市並勾選天氣提醒，就不會查天氣。',
-    '連線紀錄：和一般網站一樣，提供網站的 Cloudflare 和提供天氣的 Open-Meteo 會收到您的 IP 位址和瀏覽器資訊，並依他們各自的隱私權政策處理。']],
+    native ? '連線紀錄：查天氣時，Open-Meteo 會收到您的 IP 位址，並依它的隱私權政策處理。App 目前不使用 AI，也不會連到我們的伺服器。' : '連線紀錄：和一般網站一樣，提供網站的 Cloudflare 和提供天氣的 Open-Meteo 會收到您的 IP 位址和瀏覽器資訊，並依他們各自的隱私權政策處理。']],
   ['我們不做的事', [login ? '這個網站的程式沒有使用廣告或追蹤碼，也不會販售資料。' : '這個網站的程式沒有使用廣告、追蹤碼或 Cookie，不需要註冊帳號，也不會販售資料。']],
   ['卡片字體', ['提供選用的字體都放在這個網站上，換字體時不會連到 Google 等第三方字體服務。']],
   ['您可以做的事', [
@@ -47,5 +49,6 @@ export const LICENSES = [
   ['網站、登入與 AI 服務', [['Google 登入、Google 雲端硬碟 API', '登入，以及把資料存到使用者自己的 Google 帳號', 'https://developers.google.com/terms/api-services-user-data-policy', '使用者資料政策'], ['Cloudflare Workers、Workers AI', '提供網站空間與 AI 運算', 'https://developers.cloudflare.com/workers-ai/platform/data-usage/', '資料使用說明'],
     ['Gemma 4（Google）', '寫問候語', 'https://developers.cloudflare.com/workers-ai/models/gemma-4-26b-a4b-it/', '模型與授權'], ['Qwen（阿里雲）', '寫問候語的備用模型', 'https://developers.cloudflare.com/workers-ai/models/', '模型清單'],
     ['FLUX.1 [schnell]（Black Forest Labs）', '畫背景圖', 'https://developers.cloudflare.com/workers-ai/models/flux-1-schnell/', '模型與授權'], ['Mistral Small 3.1（Mistral AI）', '檢查圖片', 'https://developers.cloudflare.com/workers-ai/models/mistral-small-3.1-24b-instruct/', '模型與授權']]],
+  ['iOS App', [['Capacitor 和 Filesystem 外掛（Ionic）', '把網頁包成 iOS App，並把資料存成檔案，MIT 授權', 'https://github.com/ionic-team/capacitor/blob/main/LICENSE', '授權全文']]],
   ['內建的問候語、插畫和農曆', [['問候語與插畫', '由 AI（Claude）協助為本網站撰寫和繪製，沒有使用現成圖庫。', '', ''], ['農曆與節氣', '由天文計算產生，並交叉核對；正式日期以政府公告為準。', '', '']]],
 ];
