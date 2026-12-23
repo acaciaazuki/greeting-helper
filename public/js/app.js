@@ -11,6 +11,7 @@ import { FONTS, pickFont } from './fonts.js';
 import { privacyNodes, licenseNodes } from './legal.js';
 import { askConsent } from './consent.js';
 import { account, init, siteLogin, persist, retry, login as goLogin, logout, removeCloud, moveLegacy } from './account.js';
+import { icon } from './icons.js';
 import { icsFor } from './ics.js';
 import { isNative } from './device.js';
 import { startPwa, startOffline, installState, install, canSaveFont, saveFont } from './pwa.js';
@@ -71,7 +72,8 @@ function personRow(c, o, extra = '') {
 }
 
 function renderToday() {
-  const view = $('#view'); view.replaceChildren(...notices());
+  // 電腦版是兩欄，順序和手機一樣：今天、天氣、（預覽）、快到了、月曆
+  const view = el('div', { class: 'home' }); $('#view').replaceChildren(...notices(), view);
   const today = todayStr();
   const occs = occasionsOn(today).filter((o) => o.group !== 'term' || !state.contacts.length || state.contacts.some((c) => wantsOccasion(c, o)));
 
@@ -89,7 +91,7 @@ function renderToday() {
       el('button', { class: 'pill', onclick: () => openCard(null, o) }, '先看看問候卡'));
   }
   hol.append(el('p', { class: 'muted small' }, '隨時都可以做：'), el('div', { class: 'actions' },
-    [['萬用卡'], ['生日卡', '生日快樂'], ['恭賀卡', '恭喜您']].map(([t, title]) => el('button', { class: 'pill', onclick: () => openCard(null, anyCard(today, title)) }, t))));
+    [['any', '萬用卡'], ['birthday', '生日卡', '生日快樂'], ['congrats', '恭賀卡', '恭喜您']].map(([pic, t, title]) => el('button', { class: 'pill with-icon', onclick: () => openCard(null, anyCard(today, title)) }, icon(pic), t))));
   view.append(hol);
 
   // 天氣卡
@@ -104,7 +106,7 @@ function renderToday() {
   }
   // 不用等提醒，也可以自己挑天氣做卡片
   wx.append(el('p', { class: 'muted small' }, '也可以自己選天氣做卡片：'),
-    el('div', { class: 'actions' }, Object.values(WEATHER_OCCASIONS).map((o) => el('button', { class: 'pill', onclick: () => openCard(null, { ...o, date: today }) }, o.name))));
+    el('div', { class: 'actions' }, Object.values(WEATHER_OCCASIONS).map((o) => el('button', { class: 'pill with-icon', onclick: () => openCard(null, { ...o, date: today }) }, icon(o.id), o.name))));
   view.append(wx);
 
   // 問候卡預覽
@@ -117,9 +119,9 @@ function renderToday() {
   up.append(el('ul', { class: 'soon' }, soon.map((o) => el('li', {},
     el('span', {}, el('b', {}, o.name), el('small', {}, ' ' + fmtDate(o.date))),
     el('span', {},
-      el('button', { class: 'pill', onclick: () => openCard(null, o) }, '做卡片'),
-      el('button', { class: 'pill blue', onclick: () => download(icsFor([o]), `${o.name}.ics`) }, '加入行事曆'))))));
-  up.append(el('button', { class: 'link', onclick: exportYear }, '把未來一年的大節日都加入行事曆'));
+      el('button', { class: 'pill primary', onclick: () => openCard(null, o) }, '做卡片'),
+      el('button', { class: 'pill second', onclick: () => download(icsFor([o]), `${o.name}.ics`) }, '加入行事曆'))))));
+  up.append(el('button', { class: 'pill second with-icon year', onclick: exportYear }, icon('calendar'), '把未來一年的大節日都加入行事曆'));
   if (!hasLunarData(Number(today.slice(0, 4)) + 1)) up.append(el('p', { class: 'muted' }, '明年的農曆節日資料還沒更新。'));
   view.append(up);
   view.append(calendar());
@@ -169,8 +171,8 @@ function calendar(focusDay = false) {
   // 選到的那天可以做什麼
   const any = anyCard(pickedDate);
   const row = (o, note) => el('li', {}, el('span', {}, el('b', {}, o.name), el('small', {}, note ? ' ' + note : '')),
-    el('span', {}, el('button', { class: 'pill', onclick: () => openCard(null, o) }, '做卡片'),
-      el('button', { class: 'pill blue', onclick: () => download(icsFor([o]), `${o.name}-${o.date}.ics`) }, '加入行事曆')));
+    el('span', {}, el('button', { class: 'pill primary', onclick: () => openCard(null, o) }, '做卡片'),
+      el('button', { class: 'pill second', onclick: () => download(icsFor([o]), `${o.name}-${o.date}.ics`) }, '加入行事曆')));
   box.append(el('h3', { class: 'picked' }, `${fmtDate(pickedDate)}・${lunarText(pickedDate)}`),
     el('ul', { class: 'soon' }, occasionsOn(pickedDate).map((o) => row(o)), row(any, '任何場合')));
   return box;
@@ -467,9 +469,15 @@ const login = () => (navigator.onLine ? goLogin() : toast('要連上網路才能
 function renderAccount() {
   const box = $('#account');
   const offline = account.status === 'offline';
+  if (account.mode === 'local' && !account.email && !offline) { // 按了會到設定頁的「帳號」
+    const b = el('button', { class: 'lock', title: account.enabled ? '目前為本機模式，點此登入 Google 帳號同步' : '目前為本機模式，點此查看說明', onclick: () => {
+      go('settings'); const card = $('#account-card'); card?.scrollIntoView({ block: 'center' }); card?.querySelector('h2').focus({ preventScroll: true });
+    } });
+    b.innerHTML = LOCK; b.append('資料只在這台裝置'); box.replaceChildren(b); return;
+  }
   if (account.enabled && !account.email && !offline) { box.replaceChildren(el('button', { class: 'pill dark', onclick: login }, '用 Google 登入')); return; }
   const chip = el('span', { class: 'lock', role: 'status' }); chip.innerHTML = LOCK;
-  chip.append(account.email || account.mode === 'error' ? STATUS[account.status] : '資料只在這台裝置');
+  chip.append(STATUS[account.status]);
   box.replaceChildren(chip);
 }
 // 頁面最上方的提醒。needLogin：這一頁的內容要登入才會保存
@@ -489,8 +497,10 @@ function notices(needLogin = false) {
   return out;
 }
 function accountCard() {
-  if (!account.enabled || account.status === 'offline') return [];
-  if (!account.email) return [el('section', { class: 'card rose' }, el('h2', {}, '帳號'), el('p', {}, account.mode === 'local' ? '登入後，這台裝置的聯絡人和紀錄可以搬到您自己的 Google 帳號，換裝置也能用。' : '登入後，聯絡人、傳過的紀錄和設定會存在您自己的 Google 帳號，換裝置也能用。沒登入也可以做卡片。'),
+  if (account.status === 'offline') return [];
+  if (!account.enabled) return account.mode !== 'local' ? [] : [el('section', { class: 'card rose', id: 'account-card' }, el('h2', { tabindex: -1 }, '帳號'),
+    el('p', {}, `現在是本機模式：聯絡人和紀錄只存在這台裝置，不會同步。${isNative() ? 'App ' : '這個網站'}還沒有開放 Google 登入，換裝置前請先到下面的「資料」下載備份。`))];
+  if (!account.email) return [el('section', { class: 'card rose', id: 'account-card' }, el('h2', { tabindex: -1 }, '帳號'), el('p', {}, account.mode === 'local' ? '登入後，這台裝置的聯絡人和紀錄可以搬到您自己的 Google 帳號，換裝置也能用。' : '登入後，聯絡人、傳過的紀錄和設定會存在您自己的 Google 帳號，換裝置也能用。沒登入也可以做卡片。'),
     el('div', { class: 'actions' }, el('button', { class: 'pill dark', onclick: login }, '用 Google 登入')),
     el('p', { class: 'muted small' }, 'Google 會問您是否允許「查看及管理這個應用程式在您雲端硬碟中的設定資料」，請打勾。這個網站看不到您其他的檔案。'))];
   return [el('section', { class: 'card rose' }, el('h2', {}, '帳號'), el('p', {}, account.email), el('p', { class: 'muted small' }, '登出後，這台裝置不會留下聯絡人、紀錄、設定和圖片。資料仍在您的 Google 帳號裡。'),
@@ -586,6 +596,7 @@ let shown = 'today';
 function go(name) {
   if (!started) return;
   shown = name;
+  $('#view').classList.toggle('wide', name === 'today'); // 只有首頁在電腦上用寬版
   document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.view === name));
   VIEWS[name]();
   window.scrollTo(0, 0);
