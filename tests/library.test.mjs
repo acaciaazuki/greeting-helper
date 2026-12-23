@@ -40,6 +40,11 @@ const shell = [...fs.readFileSync(new URL('../public/sw.js', import.meta.url), '
 const need = ['js', 'css', 'icons'].flatMap((d) => fs.readdirSync(new URL(`../public/${d}`, import.meta.url)).map((f) => `/${d}/${f}`));
 assert.deepEqual([...shell].sort(), ['/', '/privacy', '/manifest.webmanifest', ...need].sort(), 'public/sw.js 的 SHELL 要和實際檔案一致');
 console.log(`離線檔案 ${shell.length} 個，清單一致`);
+// 檔案指紋：網頁用它發現新舊檔案混在一起，忘記更新會讓大家一直重新載入
+const { stamped } = await import('./stamp.mjs');
+const { now: page, next } = stamped();
+assert.ok(page === next, 'public/js 或 public/css 改過了，請執行 node tests/stamp.mjs');
+console.log('檔案指紋一致');
 // 字體：每一種都要有檔案和 OFL 授權全文
 const { FONTS, EMOJI, fontFolder } = await import('../public/js/fonts.js');
 const dir = new URL('../public/fonts/', import.meta.url);
