@@ -10,12 +10,11 @@
   <main><section class="card plain doc" id="doc"><a href="/">‹ 回問候小幫手</a><h2>問候小幫手 隱私權政策</h2></section></main>
   <script type="module">
     // 內容和「設定 → 隱私權政策」共用同一份文字
-    import { PRIVACY, UPDATED } from '/js/legal.js';
-    const add = (p, tag, text) => { const n = document.createElement(tag); if (text) n.textContent = text; p.append(n); return n; };
-    const me = await fetch('/api/me').then((r) => r.json()).catch(() => ({}));
-    const box = document.querySelector('#doc');
-    add(box, 'p', `更新日期：${UPDATED}`);
-    for (const [h, ps] of PRIVACY(me.enabled)) { add(box, 'h3', h); if (ps.length > 1) { const ul = add(box, 'ul'); ul.className = 'dots'; ps.forEach((t) => add(ul, 'li', t)); } else add(box, 'p', ps[0]); }
+    import { privacyNodes } from '/js/legal.js';
+    // 沒有網路時，用上次記下的「這個網站有沒有登入功能」
+    const remembered = () => { try { return localStorage.getItem('greeting-helper:login') === '1'; } catch { return false; } };
+    const me = await fetch('/api/me').then((r) => (r.ok ? r.json() : Promise.reject())).catch(() => ({ enabled: remembered() }));
+    document.querySelector('#doc').append(...privacyNodes(me.enabled));
   </script>
 </body>
 </html>

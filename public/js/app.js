@@ -8,7 +8,7 @@ import { ART_STYLES } from './styles.js';
 import { THEMES } from './library.js';
 import { lunarOf, LUNAR_MIN, LUNAR_MAX } from './lunar.js';
 import { FONTS, pickFont } from './fonts.js';
-import { PRIVACY, LICENSES, UPDATED } from './legal.js';
+import { privacyNodes, LICENSES } from './legal.js';
 import { account, init, persist, retry, login as goLogin, logout, removeCloud, moveLegacy } from './account.js';
 import { icsFor } from './ics.js';
 import { isNative } from './device.js';
@@ -569,8 +569,7 @@ function renderDoc(title, ...body) {
   window.scrollTo(0, 0); $('.doc h2').focus();
 }
 function renderPrivacy() {
-  renderDoc('隱私權政策', el('p', { class: 'muted small' }, `更新日期：${UPDATED}`),
-    ...PRIVACY(account.enabled, isNative()).flatMap(([h, ps]) => [el('h3', {}, h), ps.length > 1 ? el('ul', { class: 'dots' }, ps.map((p) => el('li', {}, p))) : el('p', {}, ps[0])]));
+  renderDoc('隱私權政策', ...privacyNodes(account.enabled, isNative()));
 }
 function renderLicenses() {
   renderDoc('第三方授權清單', el('p', {}, '問候小幫手使用了下列字體、資料和服務，謝謝這些作者。'),

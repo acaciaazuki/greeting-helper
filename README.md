@@ -26,7 +26,7 @@
 - iOS App 的資料在 `Library/greeting-helper/`，會跟著使用者自己的 iCloud 備份。
 - AI 只收到場合、關係、語氣和畫風的選項，不會收到名字、城市或卡片文字。
 - 天氣查詢只送出城市的座標；不在內建清單的城市，會先送出城市名稱查座標。
-- 完整內容在網站的「設定 → 隱私權政策」，原始文字在 `public/js/legal.js`；給 Google 審查用的獨立網址是 `/privacy`。
+- 完整內容在網站的「設定 → 隱私權政策」，格式和 ACACIA Everyday 一致（重點摘要、目錄、九個章節）。內容會依網站有沒有開啟登入、是不是 iOS App 自動調整；給 Google 審查用的獨立網址是 `/privacy`。
 
 ## 檔案
 
@@ -106,8 +106,9 @@ npm run sync && npm run open
 - `public/` 新增檔案時，要加進 `public/sw.js` 的 `SHELL`（字體不用），否則離線時會缺檔案。字體檔會一直留在使用者的瀏覽器，更換內容時要改檔名。
 - 農曆表到 2050 年，之後要在 `public/js/lunar.js` 補上。
 - Open-Meteo 免費版只能非商業使用；網站要收費或放廣告前，要改用付費方案。
-- 功能如果會多傳資料或多用第三方服務，`public/js/legal.js` 要一起改。
-- 隱私權政策上的聯絡信箱寫在 `public/js/legal.js` 的 `CONTACT`。
+- 功能如果會多傳資料或多用第三方服務，`public/js/legal.js` 要一起改，並更新 `UPDATED` 日期。聯絡信箱是同一個檔案的 `CONTACT`。
+- 隱私權政策承諾重大變更會在明顯處公告；網站沒有自動公告功能，遇到時要自己加上。
+- iOS App 上架填「App 隱私」時，不要直接照抄 ACACIA Everyday 的「不收集資料」：Open-Meteo 會保留含座標的伺服器紀錄 90 天，要先確認怎麼申報。
 
 ## 第三方授權
 
