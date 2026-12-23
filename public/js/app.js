@@ -1,8 +1,8 @@
 import { todayStr, occasionsOn, upcoming, addDays, weekday, hasLunarData, occasionsOfYear } from './holidays.js';
-import { load, uid, exportBackup, importBackup, clearImages, clearLocal, hasLocal, defaults, openStore, onSaveFailed } from './store.js';
+import { load, uid, exportBackup, importBackup, clearImages, MAX_IMAGES, clearLocal, hasLocal, defaults, openStore, onSaveFailed } from './store.js';
 import { RELATIONS, TONES, WEATHER_OCCASIONS, composeTemplate, fullGreeting, aiGreeting, anyCard } from './greetings.js';
 import { cityWeather, normalizeCity } from './weather.js';
-import { renderCard, aiBackground, canvasBlob, STYLE_GROUPS } from './card.js';
+import { renderCard, aiBackground, savedImages, canvasBlob, STYLE_GROUPS } from './card.js';
 import { sceneCount, autoStyle } from './scenes.js';
 import { ART_STYLES } from './styles.js';
 import { THEMES } from './library.js';
@@ -324,6 +324,7 @@ async function renderPreview() {
       } })),
       el('div', { class: 'actions' }, THEMES.map((t) => el('button', { class: `pill${t.title === occasion.wish ? ' dark' : ''}`, onclick: () => setTitle(t.title) }, t.title)))) : null,
     canvas,
+    el('div', { id: 'saved-images', hidden: true }),
     el('p', { class: 'muted', id: 'busy' }, busyText()),
     text,
     el('label', {}, '署名（印在卡片上，不會送給 AI）', el('input', { value: state.settings.signature || '', maxlength: 30, placeholder: '例如 小麒、行銷部 王小明', oninput: (e) => {
@@ -352,7 +353,21 @@ async function renderPreview() {
     contact ? el('button', { class: 'link', onclick: markSent }, `我傳給${contact.name}了，記下來`) : null,
   ].filter(Boolean)); // 沒有的項目要拿掉，不然畫面會出現「null」字樣
   current.canvas = canvas;
+  showSaved(canvas).catch(() => {});
   await drawCurrent(canvas);
+}
+// 以前 AI 畫過的圖：點一下就換上，不用重畫，也不花 AI 額度
+async function showSaved(canvas) {
+  const c = current, box = $('#saved-images'), blobs = await savedImages(c.occasion);
+  if (!blobs.length || current !== c || !box?.isConnected) return;
+  const using = c.bgBlob?.size; // 每張圖的大小幾乎不會一樣，用來認出現在這張
+  box.replaceChildren(el('p', { class: 'muted small' }, `AI 畫過的圖（${blobs.length} 張），點一下就能換上：`), el('div', { class: 'thumbs' }, blobs.map((b, i) => {
+    const url = URL.createObjectURL(b), done = () => URL.revokeObjectURL(url);
+    return el('button', { type: 'button', 'aria-label': `用第 ${i + 1} 張圖`, 'aria-pressed': String(b.size === using), onclick: (e) => {
+      c.bgBlob = b; box.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === e.currentTarget))); drawCurrent(canvas);
+    } }, el('img', { src: url, alt: '', onload: done, onerror: done }));
+  })));
+  box.hidden = false;
 }
 
 let drawNo = 0;
@@ -570,7 +585,8 @@ function renderSettings() {
         account.mode === 'error' ? null : el('label', { class: 'pill' }, '從備份還原', el('input', { type: 'file', accept: 'application/json', hidden: true, onchange: async (e) => {
           try { Object.assign(state, importBackup(await e.target.files[0].text())); persist(); toast('已還原'); renderSettings(); } catch (err) { toast(err.message || '還原失敗'); }
         } })),
-        el('button', { class: 'pill ghost', onclick: async () => { await clearImages(); toast('已清除存起來的 AI 圖片'); } }, '清除存起來的圖片'))),
+        el('button', { class: 'pill ghost', onclick: async () => { if (await ask('要刪除 AI 畫過的所有圖片嗎？刪除後無法復原。', '全部刪除')) { await clearImages(); toast('已清除 AI 畫過的圖片'); } } }, '清除 AI 圖片')),
+      el('p', { class: 'muted small' }, account.mode === 'guest' ? 'AI 畫的圖要登入後才會留在這台裝置。' : `AI 畫的圖會自動留在這台裝置，最多 ${MAX_IMAGES} 張，超過時自動刪掉最舊的，不用自己整理。`)),
     el('section', { class: 'card plain' }, el('h2', {}, '關於'),
       el('div', { class: 'actions' },
         el('button', { class: 'pill', onclick: renderPrivacy }, '隱私權政策'),

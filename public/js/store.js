@@ -55,7 +55,7 @@ export function importBackup(text) {
   };
 }
 
-// ---------- 圖片快取（同一個節日重複使用，不用每次重畫）----------
+// ---------- 圖片快取：每張都留著，可以挑回來用；太多時自動刪掉最舊的----------
 function db() {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open('greeting-helper-images', 1);
@@ -69,25 +69,37 @@ function db() {
 let memory = null;
 export const useMemoryImages = (on) => { memory = on ? new Map() : null; };
 
-export async function getImage(key) {
-  if (memory) return memory.get(key) || null;
+export const MAX_IMAGES = 100;
+// 編號是「場合-年-畫風#時間」；沒有時間的是以前版本存的，當成最舊
+const madeAt = (key) => Number(key.split('#')[1] || 0);
+const inDb = async (mode, job) => {
   const d = await db();
-  return new Promise((resolve) => {
-    const r = d.transaction('images').objectStore('images').get(key);
-    r.onsuccess = () => resolve(r.result || null);
-    r.onerror = () => resolve(null);
-  });
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = d.transaction('images', mode), r = job(tx.objectStore('images'));
+      tx.oncomplete = () => resolve(r?.result); tx.onerror = tx.onabort = () => reject(tx.error);
+    });
+  } finally { d.close(); }
+};
+// 開頭符合的圖片編號，新的在前。讀不到就當成沒有
+export async function imageKeys(prefix = '') {
+  const all = memory ? [...memory.keys()] : await inDb('readonly', (s) => s.getAllKeys()).catch(() => []);
+  return all.filter((k) => k.startsWith(prefix)).sort((a, b) => madeAt(b) - madeAt(a));
 }
-
-export async function putImage(key, blob) {
-  if (memory) { memory.set(key, blob); return true; }
-  const d = await db();
-  return new Promise((resolve) => {
-    const tx = d.transaction('images', 'readwrite');
-    tx.objectStore('images').put(blob, key);
-    tx.oncomplete = () => resolve(true);
-    tx.onerror = () => resolve(false);
-  });
+export const getImage = async (key) => (memory ? memory.get(key) : await inDb('readonly', (s) => s.get(key)).catch(() => null)) || null;
+async function trimImages(keep) {
+  const old = (await imageKeys()).slice(keep);
+  if (memory) old.forEach((k) => memory.delete(k));
+  else if (old.length) await inDb('readwrite', (s) => { old.forEach((k) => s.delete(k)); });
+}
+// 多存一張，不會蓋掉之前的。存不下時刪掉一半舊的再試一次；還是不行就算了，圖片照樣可以用
+export async function addImage(name, blob) {
+  const put = async () => { const key = `${name}#${Date.now()}`; if (memory) memory.set(key, blob); else await inDb('readwrite', (s) => { s.put(blob, key); }); };
+  try {
+    try { await put(); } catch { await trimImages(Math.floor((await imageKeys()).length / 2)); await put(); }
+    await trimImages(MAX_IMAGES);
+    return true;
+  } catch { return false; }
 }
 
 export async function clearImages() {
