@@ -345,7 +345,7 @@ async function renderPreview() {
     fontPicker(() => drawCurrent(canvas)),
     el('label', {}, '卡片上的日期', el('select', { onchange: (e) => { state.settings.dateStyle = e.target.value; persist(); drawCurrent(canvas); } },
       [['solar', '國曆'], ['both', '國曆＋農曆'], ['none', '不印日期']].map(([v, t]) => el('option', { value: v, selected: v === (state.settings.dateStyle || 'solar') }, t)))),
-    el('p', { class: 'muted small' }, current.source === 'AI' ? '這句是 AI 寫的，名字由網頁自己加上，AI 看不到。' : '這句是事先寫好的，不花 AI 額度。'),
+    current.source === 'AI' ? el('p', { class: 'muted small' }, '這句是 AI 寫的，名字由網頁自己加上，AI 看不到。') : '',
     el('div', { class: 'actions' },
       el('button', { class: 'pill', onclick: changeText }, '換一句'),
       el('button', { class: 'pill', onclick: changeImage }, '換一張圖'),
