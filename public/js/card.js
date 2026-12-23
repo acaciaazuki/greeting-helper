@@ -125,7 +125,7 @@ export const STYLE_GROUPS = [
 
 const cacheKey = (o, style) => `${o.id}-${new Date().getFullYear()}-${style}`;
 
-export async function aiBackground(occasion, { fresh = false, style = 'watercolor' } = {}) {
+export async function aiBackground(occasion, { fresh = false, style = 'watercolor', onFull = () => {} } = {}) {
   // 同一個節日、同一種畫風先用最近畫的那張；按「換一張圖」才重畫，之前的也會留著
   // 「每次隨機」在這裡先挑好一種畫風，畫好的圖也照那種畫風存起來重複使用
   if (style === 'random') {
@@ -144,11 +144,9 @@ export async function aiBackground(occasion, { fresh = false, style = 'watercolo
   if (res.status === 429) throw new Error('quota');
   if (!res.ok) throw new Error('AI 畫圖暫時無法使用');
   const blob = await res.blob();
-  await addImage(key, blob);
+  if (!await addImage(key, blob)) onFull();
   return blob;
 }
-// 這個場合以前畫過的圖，新的在前
-export const savedImages = async (occasion) => (await Promise.all((await imageKeys(`${occasion.id}-`)).map(getImage))).filter(Boolean);
 
 function loadImg(blob) {
   return new Promise((resolve, reject) => {
