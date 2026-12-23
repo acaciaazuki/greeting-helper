@@ -10,8 +10,21 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); line-height: 1.6; padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
-header { display: flex; justify-content: space-between; align-items: center; padding: calc(20px + env(safe-area-inset-top)) 18px 6px; max-width: 560px; margin: 0 auto; }
+header { display: flex; gap: 12px; align-items: center; padding: calc(20px + env(safe-area-inset-top)) 18px 6px; max-width: 560px; margin: 0 auto; }
 h1 { font-size: 1.35rem; margin: 0; font-weight: 600; letter-spacing: .04em; }
+.logo { flex: none; width: 46px; height: 46px; }
+/* 白花從信封裡冒出來、搖一搖就停；系統設定減少動態效果時不動 */
+.bloom { transform-origin: 256px 262px; }
+@media (prefers-reduced-motion: no-preference) { .bloom { animation: bloom 2.6s .3s ease-in-out both; } }
+@keyframes bloom {
+  0% { transform: translateY(177px) scale(.24); }
+  30% { transform: translateY(-14px) scale(1.06); }
+  42% { transform: none; }
+  56% { transform: rotate(-8deg); }
+  70% { transform: rotate(7deg); }
+  84% { transform: rotate(-3deg); }
+  100% { transform: none; }
+}
 #date { margin: 0; color: var(--muted); font-size: .9rem; }
 .lock { display: inline-flex; align-items: center; gap: 4px; font-size: .78rem; color: var(--muted); background: #EBE6DF; padding: 4px 10px; border-radius: 999px; }
 main { max-width: 560px; margin: 0 auto; padding: 8px 14px; }
@@ -77,7 +90,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .dots { list-style: disc; padding-left: 1.2em; } .dots li { margin: 4px 0; font-size: .95rem; }
 a { color: #55664F; text-underline-offset: 3px; }
 .notice { box-shadow: inset 0 0 0 1px rgba(74,69,66,.18); } .notice p { margin: 4px 0; }
-#account { flex: none; max-width: 60%; text-align: right; }
+#account { flex: none; margin-left: auto; max-width: 60%; text-align: right; }
 .ask { border: 0; border-radius: var(--radius); padding: 20px; max-width: 340px; background: var(--bg); color: var(--ink); --btn: var(--oat-btn); }
 .ask::backdrop { background: rgba(60,54,50,.45); } .ask p { margin: 0 0 10px; } .ask .actions { justify-content: flex-end; }
 #date span { display: inline-block; margin-right: .6em; }
