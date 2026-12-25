@@ -11,13 +11,13 @@ const all = Object.values(code).join('\n');
 const policy = [true, false].map((on) => JSON.stringify(PRIVACY(on))), on = policy[0], licenses = JSON.stringify(LICENSES);
 const problems = [], need = (ok, msg) => { if (!ok) problems.push(msg); };
 
-// 1. 程式會連到的每個外部網站，都要登記在這裡，並且寫進隱私權政策和授權清單。
+// 1. 程式會連到的每個外部網站（自己的網站不算），都要登記在這裡，並且寫進隱私權政策和授權清單。
 //    [網域, 隱私權政策要出現的字, 授權清單要出現的字]；只是超連結、不會傳資料的寫 null
 const HOSTS = [
   ['api.open-meteo.com', 'Open-Meteo', 'Open-Meteo'], ['geocoding-api.open-meteo.com', 'Open-Meteo', 'Open-Meteo'], ['open-meteo.com', null, 'Open-Meteo'],
   ['accounts.google.com', 'Google', 'Google 登入'], ['oauth2.googleapis.com', 'Google', 'Google 登入'], ['www.googleapis.com', 'Google', '雲端硬碟 API'],
 ];
-for (const host of new Set([...all.matchAll(/(?:https?|wss?):\/\/([a-z0-9.-]+\.[a-z]{2,})/gi)].map((m) => m[1]).filter((h) => h !== 'www.w3.org'))) {
+for (const host of new Set([...all.matchAll(/(?:https?|wss?):\/\/([a-z0-9.-]+\.[a-z]{2,})/gi)].map((m) => m[1]).filter((h) => !['www.w3.org', 'greeting-helper.s3311453038.workers.dev'].includes(h)))) {
   const rule = HOSTS.find((h) => h[0] === host);
   need(rule, `程式新連到 ${host}：請寫進隱私權政策和授權清單，再登記到 tests/legal.test.mjs`);
   if (rule && rule[1]) need(on.includes(rule[1]), `隱私權政策沒有提到 ${rule[1]}`);

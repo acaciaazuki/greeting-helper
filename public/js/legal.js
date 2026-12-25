@@ -5,13 +5,11 @@ import { t, tr } from './i18n.js';
 import './texts-legal.js'; // 英文、日文翻譯
 
 export const EFFECTIVE = '2026 年 12 月 23 日'; // 第一版的日期，不用改
-export const UPDATED = '2026 年 12 月 23 日';
+export const UPDATED = '2026 年 12 月 25 日';
 export const LICENSES_UPDATED = '2026 年 12 月 23 日';
 // 這次改了什麼：只留最新一次，會顯示在更新後的同意跳窗最上面
 export const CHANGES = [
-  '新增英文和日文。使用 AI 時，會多送出您選的語言，讓 AI 用那種語言寫問候語。',
-  '設定會多記下語言、字體大小和系統顏色。',
-  '新增兩種日文卡片字體，已列入第三方授權清單。',
+  '為了不讓免費的 AI 額度被少數人用光，會用 IP 位址計算一分鐘內請 AI 幫忙的次數。我們不保存 IP 位址。',
 ];
 const CONTACT = 'acacia.qiqi@gmail.com'; // 聯絡信箱
 
@@ -45,7 +43,7 @@ export function PRIVACY(login, native = false) {
         '備份檔沒有加密，請妥善保管。')),
       section('會連到哪些服務', list(
         cloud && 'Google（登入和雲端硬碟）：https://policies.google.com/privacy',
-        web && 'Cloudflare（網站空間和 AI）：會收到 IP 位址和瀏覽器資訊。https://www.cloudflare.com/privacypolicy/',
+        web && 'Cloudflare（網站空間和 AI）：會收到 IP 位址和瀏覽器資訊，並用 IP 位址計算一分鐘內請 AI 幫忙的次數，避免額度被少數人用光；我們不保存 IP 位址。https://www.cloudflare.com/privacypolicy/',
         'Open-Meteo（天氣）：會收到 IP 位址，以及城市的座標或名稱，不會知道是哪位聯絡人的城市。它說明伺服器紀錄會在 90 天後刪除。https://open-meteo.com/en/terms',
         '分享時，圖片和文字會交給您選的 App（例如 LINE）。'),
       native && '這個版本不使用 AI，也不會連到我們的伺服器。',

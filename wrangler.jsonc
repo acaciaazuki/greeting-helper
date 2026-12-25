@@ -15,6 +15,13 @@
   },
   // 接上 Cloudflare 的 AI（免費方案每天有固定額度，用完只會當天停用，不會收費）
   "ai": { "binding": "AI" },
+  // 同一個 IP 一分鐘內可以請 AI 寫幾次、畫幾次，避免額度被一個人用光
+  "ratelimits": [
+    { "name": "TEXT_LIMIT", "namespace_id": "3101", "simple": { "limit": 12, "period": 60 } },
+    { "name": "IMAGE_LIMIT", "namespace_id": "3102", "simple": { "limit": 6, "period": 60 } }
+  ],
   // 預覽網址（main 以外的分支）用的設定，不會自動沿用上面的，要另外寫
-  "previews": { "ai": { "binding": "AI" } }
+  "previews": { "ai": { "binding": "AI" }, "ratelimits": [
+    { "name": "TEXT_LIMIT", "namespace_id": "3101", "simple": { "limit": 12, "period": 60 } },
+    { "name": "IMAGE_LIMIT", "namespace_id": "3102", "simple": { "limit": 6, "period": 60 } }] }
 }
