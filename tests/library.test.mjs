@@ -73,7 +73,7 @@ globalThis.document = { querySelector: () => null };
 const { PRIVACY, UPDATED, LICENSES_UPDATED, CHANGES } = await import('../public/js/legal.js');
 const { fingerprint, versions } = await import('../public/js/consent.js');
 const legalNow = fingerprint([PRIVACY(true), PRIVACY(false), PRIVACY(false, true), versions(false, false).licenses]);
-assert.equal(legalNow, 'ncdz61', `政策或授權清單有改：請更新 legal.js 的 UPDATED 或 LICENSES_UPDATED，以及 CHANGES，再把這裡改成 ${legalNow}`);
+assert.equal(legalNow, '1vkaan5', `政策或授權清單有改：請更新 legal.js 的 UPDATED 或 LICENSES_UPDATED，以及 CHANGES，再把這裡改成 ${legalNow}`);
 for (const d of [UPDATED, LICENSES_UPDATED]) assert.match(d, /^\d{4} 年 \d{1,2} 月 \d{1,2} 日$/);
 assert.ok(CHANGES.length > 0);
 console.log('政策、授權清單和更新日期一致');

@@ -7,7 +7,7 @@ import { sceneCount, autoStyle, SPECIALS, isSpecial } from './scenes.js';
 import { ART_STYLES } from './styles.js';
 import { THEMES } from './library.js';
 import { lunarOf, LUNAR_MIN, LUNAR_MAX } from './lunar.js';
-import { fontsFor, pickFont } from './fonts.js';
+import { fontsFor, pickFont, loadFont } from './fonts.js';
 import { t, tr, getLang, applyDisplay, LANGS, SIZES, THEMES_UI } from './i18n.js';
 import { privacyNodes, licenseNodes } from './legal.js';
 import { askConsent } from './consent.js';
@@ -53,7 +53,7 @@ const quotaNote = () => {
 const useAI = () => aiReady && state.settings.useAI && Date.now() >= quotaUntil;
 const READY = '事先寫好';
 function aiFailed(e, what) {
-  if (e && e.message === 'quota') { quotaUntil = Date.now() + 10 * 60 * 1000; emptyUntil = (Math.floor(Date.now() / DAY) + 1) * DAY; toast(t`今天的免費 AI 額度用完了，改用事先準備好的問候語和插畫`); } else toast(t`AI 暫時沒有回應，改用事先準備好的${what}`);
+  if (e && e.message === 'quota') { quotaUntil = Date.now() + 10 * 60 * 1000; emptyUntil = (Math.floor(Date.now() / DAY) + 1) * DAY; toast(t`今天的免費 AI 額度用完了，改用事先準備好的問候語和插畫`); } else if (e && e.message === 'busy') toast(t`請 AI 幫忙的次數太密了，等一分鐘再試。先用事先準備好的${what}`); else toast(t`AI 暫時沒有回應，改用事先準備好的${what}`);
 }
 let current = null; // { contact, occasion, body, bgBlob, aiText }
 
@@ -84,11 +84,29 @@ function personRow(c, o, extra = '') {
     el('button', { class: 'pill', onclick: () => openCard(c, o) }, t`產生問候`));
 }
 
+// 首頁最上面：最常用的「寫一張卡片」和接下來的三個節日
+const daysTo = (d) => Math.round((Date.parse(d) - Date.parse(todayStr())) / DAY);
+function gallery(today, occs) {
+  const main = occs.find((o) => o.group !== 'term') || occs[0];
+  const title = t`今天，想起了誰？`;
+  loadFont(getLang() === 'ja' ? 'noto-serif-jp' : 'noto-serif-tc', title, tr('問候小幫手'));
+  const next = upcoming(today, 90).filter((o) => o.group === 'major').slice(0, 3);
+  return el('section', { class: 'gallery' },
+    el('div', { class: 'gallery-text' },
+      el('h2', {}, title.split(/(?<=[，、])/).map((part) => el('span', {}, part))),
+      el('p', {}, t`選一個人，寫一張問候卡。字和圖每次都不一樣，名字不會交給 AI。`),
+      el('div', { class: 'actions' },
+        el('button', { class: 'pill dark big', onclick: () => openCard(null, main || anyCard(today)) }, main ? t`寫一張${tr(main.name)}卡片` : t`寫一張卡片`),
+        el('button', { class: 'link', onclick: () => $('#calendar').scrollIntoView({ behavior: 'smooth', block: 'start' }) }, t`挑一個日子`))),
+    el('ul', { class: 'next' }, next.map((o) => el('li', {}, el('button', { onclick: () => openCard(null, o) }, el('b', {}, tr(o.name)), el('small', {}, daysTo(o.date) ? t`再 ${daysTo(o.date)} 天` : t`今天`))))));
+}
+
 function renderToday() {
   // 電腦版是兩欄，順序和手機一樣：今天、天氣、（預覽）、快到了、月曆
-  const view = el('div', { class: 'home' }); $('#view').replaceChildren(...notices(), view);
-  const today = todayStr();
+  const view = el('div', { class: 'home' }); const today = todayStr();
   const occs = occasionsOn(today).filter((o) => o.group !== 'term' || !state.contacts.length || state.contacts.some((c) => wantsOccasion(c, o)));
+
+  $('#view').replaceChildren(...notices(), gallery(today, occs), view);
 
   // 節日卡
   const hol = el('section', { class: 'card rose' }, el('h2', {}, t`今天要問候誰`));

@@ -35,7 +35,7 @@ const CHECK_MODEL = '@cf/mistralai/mistral-small-3.1-24b-instruct';
 
 // 請看得懂圖的 AI 檢查：圖上有沒有字？湯圓類節日有沒有畫成包子、小籠包？東西有沒有畫得奇形怪狀？
 // 回傳 'ok' / 'text' / 'buns' / 'weird'；檢查本身失敗時回傳 null（就不擋）
-async function checkImage(env, b64, id, describe = false) {
+async function checkImage(env, b64, id) {
   const askBuns = id === 'dongzhi' || id === 'yuanxiao';
   const question = 'You are a strict quality checker for greeting card illustrations. Look at this image carefully and reply with exactly one word. '
     + 'Reply TEXT if there is any visible text, letters, numbers, Chinese or Japanese characters, signs, logos or writing anywhere, even small or blurry. '
@@ -46,33 +46,28 @@ async function checkImage(env, b64, id, describe = false) {
   try {
     const out = await env.AI.run(env.CHECK_MODEL || CHECK_MODEL, {
       messages: [{ role: 'user', content: [
-        { type: 'text', text: describe ? 'Describe this image in one short sentence, then on a new line answer: ' + question : question },
+        { type: 'text', text: question },
         { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${b64}` } },
       ] }],
-      max_tokens: describe ? 80 : 10,
+      max_tokens: 10,
       temperature: 0,
     });
-    const raw = String((out && (out.response || (out.choices && out.choices[0] && out.choices[0].message && out.choices[0].message.content))) || '');
-    if (describe) return raw.slice(0, 300) || 'EMPTY';
     const t = String((out && (out.response || (out.choices && out.choices[0] && out.choices[0].message && out.choices[0].message.content))) || '').toUpperCase();
     if (t.includes('TEXT')) return 'text';
     if (t.includes('BUNS')) return 'buns';
     if (t.includes('WEIRD')) return 'weird';
     if (t.includes('OK')) return 'ok';
     return null;
-  } catch (e) {
-    return describe ? `ERROR ${String(e && e.message || e).slice(0, 200)}` : null;
+  } catch {
+    return null;
   }
 }
 
 async function image(request, env) {
-  // POST {occasion, style} 或 GET ?occasion=…&style=…（方便直接在瀏覽器檢查；加 &debug=1 只看檢查結果）
-  const q = new URL(request.url).searchParams;
-  const body = request.method === 'GET' ? { occasion: q.get('occasion'), style: q.get('style') } : await readBody(request);
+  const body = await readBody(request);
   if (!body || !OCCASIONS[body.occasion]) return json({ error: '參數不正確' }, 400);
   // 畫風只接受清單裡的值，或 random（隨機）
   const style = STYLES[body.style] || body.style === 'random' ? body.style : 'watercolor';
-  const debug = request.method === 'GET' && q.get('debug') === '1';
   const log = [];
   let last = null;
   try {
@@ -81,12 +76,10 @@ async function image(request, env) {
       const out = await env.AI.run(env.IMAGE_MODEL || IMAGE_MODEL, { prompt: imagePrompt(body.occasion, style), steps: 8 });
       if (!out || !out.image) { log.push('no-image'); continue; }
       last = out.image;
-      if (q.get('debug') === '2') return json({ describe: await checkImage(env, out.image, body.occasion, true) });
       const verdict = await checkImage(env, out.image, body.occasion);
       log.push(verdict || 'unchecked');
       if (verdict === 'ok' || verdict === null) break;
     }
-    if (debug) return json({ attempts: log });
     if (!last) return json({ error: 'AI 沒有回傳圖片', attempts: log }, 502);
     const bytes = Uint8Array.from(atob(last), (c) => c.charCodeAt(0));
     return new Response(bytes, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'no-store', 'x-check': log.join(',') } });
@@ -97,6 +90,15 @@ async function image(request, env) {
   }
 }
 
+// AI 額度大家共用，所以擋掉兩種用法：不是從這個網站送來的、同一個 IP 一分鐘內要太多次的。
+// 次數由 Cloudflare 暫時計算（wrangler.jsonc 的 ratelimits），這裡不保存 IP。回傳 null 代表可以用
+async function blocked(request, env, limiter) {
+  if (request.headers.get('origin') !== new URL(request.url).origin) return json({ error: '請從網站使用' }, 403);
+  if (!limiter) return null;
+  const { success } = await limiter.limit({ key: request.headers.get('cf-connecting-ip') || 'unknown' });
+  return success ? null : json({ error: 'busy' }, 429);
+}
+
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
@@ -104,8 +106,8 @@ export default {
       if (pathname === '/api/health' && request.method === 'GET') return json({ ai: Boolean(env.AI) });
       if (pathname === '/api/me' || pathname === '/api/data' || pathname.startsWith('/api/auth/')) return account(request, env, pathname);
       if (!env.AI) return json({ error: 'AI 未設定' }, 503);
-      if (pathname === '/api/greeting' && request.method === 'POST') return greeting(request, env);
-      if (pathname === '/api/image' && (request.method === 'POST' || request.method === 'GET')) return image(request, env);
+      if (request.method === 'POST' && pathname === '/api/greeting') return await blocked(request, env, env.TEXT_LIMIT) || greeting(request, env);
+      if (request.method === 'POST' && pathname === '/api/image') return await blocked(request, env, env.IMAGE_LIMIT) || image(request, env);
       return json({ error: '找不到' }, 404);
     }
     return env.ASSETS.fetch(request);

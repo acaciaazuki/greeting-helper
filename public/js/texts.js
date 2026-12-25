@@ -23,6 +23,9 @@ export const TEXTS = {
   '問候語': ["greeting", "あいさつ文"], '插畫': ["picture", "イラスト"],
   '這台裝置沒辦法存檔': ["This device can't save files", "この端末では保存できません"],
   // 今天
+  '今天，想起了誰？': ["Who is on your mind today?", "今日は、誰を思い出しましたか？"], '選一個人，寫一張問候卡。字和圖每次都不一樣，名字不會交給 AI。': ["Pick someone and write a card. The words and picture change every time, and names are never given to AI.", "相手を選んで、カードを1枚。文章も絵も毎回変わり、名前はAIに渡しません。"],
+  '寫一張卡片': ["Write a card", "カードを書く"], '寫一張{0}卡片': ["Write a card for {0}", "{0}のカードを書く"], '挑一個日子': ["Pick a date", "日付を選ぶ"], '再 {0} 天': ["in {0} days", "あと{0}日"],
+  '請 AI 幫忙的次數太密了，等一分鐘再試。先用事先準備好的{0}': ["Too many AI requests. Try again in a minute. Using a ready-made {0} for now", "AIへの依頼が続いています。1分後にもう一度お試しください。今回は用意済みの{0}を使います"],
   '產生問候': ["Make a greeting", "あいさつを作る"], '今天要問候誰': ["Who to greet today", "今日あいさつする相手"], '今天沒有節日。': ["No holidays today. ", "今日は祝日や記念日がありません。"],
   '下一個大節日是 {0} 的{1}。': ["Next up: {1} on {0}.", "次は{0}の「{1}」です。"], '沒有聯絡人勾選這類節日。': ["No contacts have chosen this type of holiday.", "この種類を選んだ連絡先はありません。"],
   '還沒有聯絡人。': ["No contacts yet.", "連絡先はまだありません。"], '先看看問候卡': ["Preview a card", "カードを見てみる"], '隨時都可以做：': ["Make one anytime:", "いつでも作れます："],
