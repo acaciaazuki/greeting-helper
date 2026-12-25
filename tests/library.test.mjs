@@ -49,7 +49,7 @@ for (const f of fs.readdirSync(new URL('../public/js', import.meta.url))) assert
 console.log('README 和程式一致');
 // 離線清單：網頁用到的檔案都要在 sw.js 裡，少一個沒有網路時就打不開；多寫不存在的檔案則會裝不起來
 const shell = [...fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8').split('const SHELL = [')[1].split('];')[0].matchAll(/'([^']+)'/g)].map((m) => m[1]);
-const need = ['js', 'css', 'icons', 'art'].flatMap((d) => fs.readdirSync(new URL(`../public/${d}`, import.meta.url)).map((f) => `/${d}/${f}`));
+const need = ['js', 'css', 'icons'].flatMap((d) => fs.readdirSync(new URL(`../public/${d}`, import.meta.url)).map((f) => `/${d}/${f}`));
 assert.deepEqual([...shell].sort(), ['/', '/privacy', '/manifest.webmanifest', ...need].sort(), 'public/sw.js 的 SHELL 要和實際檔案一致');
 console.log(`離線檔案 ${shell.length} 個，清單一致`);
 // 檔案指紋：網頁用它發現新舊檔案混在一起，忘記更新會讓大家一直重新載入

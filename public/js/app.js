@@ -84,23 +84,21 @@ function personRow(c, o, extra = '') {
     el('button', { class: 'pill', onclick: () => openCard(c, o) }, t`產生問候`));
 }
 
-// 首頁最上面：像畫廊一樣掛一幅畫，旁邊是最常用的「寫一張卡片」
+// 首頁最上面：最常用的「寫一張卡片」和接下來的三個節日
 const daysTo = (d) => Math.round((Date.parse(d) - Date.parse(todayStr())) / DAY);
 function gallery(today, occs) {
   const main = occs.find((o) => o.group !== 'term') || occs[0];
   const title = t`今天，想起了誰？`;
   loadFont(getLang() === 'ja' ? 'noto-serif-jp' : 'noto-serif-tc', title, tr('問候小幫手'));
   const next = upcoming(today, 90).filter((o) => o.group === 'major').slice(0, 3);
-  const art = (name, file, theme) => el('figure', { class: `art ${theme}` }, el('img', { src: `art/${file}.webp`, width: 960, height: 1200, alt: '' }), el('figcaption', {}, tr(name)));
   return el('section', { class: 'gallery' },
     el('div', { class: 'gallery-text' },
       el('h2', {}, title.split(/(?<=[，、])/).map((part) => el('span', {}, part))),
       el('p', {}, t`選一個人，寫一張問候卡。字和圖每次都不一樣，名字不會交給 AI。`),
       el('div', { class: 'actions' },
         el('button', { class: 'pill dark big', onclick: () => openCard(null, main || anyCard(today)) }, main ? t`寫一張${tr(main.name)}卡片` : t`寫一張卡片`),
-        el('button', { class: 'link', onclick: () => $('#calendar').scrollIntoView({ behavior: 'smooth', block: 'start' }) }, t`挑一個日子`)),
-      el('ul', { class: 'next' }, next.map((o) => el('li', {}, el('button', { onclick: () => openCard(null, o) }, el('b', {}, tr(o.name)), el('small', {}, daysTo(o.date) ? t`再 ${daysTo(o.date)} 天` : t`今天`)))))),
-    art('青瓷與梅', 'vase', 'day-art'), art('夜山小屋', 'night', 'night-art'));
+        el('button', { class: 'link', onclick: () => $('#calendar').scrollIntoView({ behavior: 'smooth', block: 'start' }) }, t`挑一個日子`))),
+    el('ul', { class: 'next' }, next.map((o) => el('li', {}, el('button', { onclick: () => openCard(null, o) }, el('b', {}, tr(o.name)), el('small', {}, daysTo(o.date) ? t`再 ${daysTo(o.date)} 天` : t`今天`))))));
 }
 
 function renderToday() {

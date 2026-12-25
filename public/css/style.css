@@ -100,28 +100,23 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .stylepick { display: inline-flex; align-items: center; gap: 6px; margin: 2px; font-size: .88rem; color: var(--ink); }
 .stylepick select { width: auto; margin: 0; padding: 6px 10px; border-radius: 999px; background: var(--btn, var(--oat-btn)); border: 0; }
 
-/* 首頁最上面的畫：淺色掛「青瓷與梅」，深色掛「夜山小屋」 */
-.gallery { padding: 14px 4px 10px; }
-.gallery h2 { font-family: "Noto Serif TC", "Songti TC", serif; font-size: clamp(2.3rem, 11vw, 4rem); font-weight: 600; line-height: 1.28; margin: 0 0 10px; text-wrap: balance; }
+/* 首頁最上面：標題、寫卡片按鈕、接下來的三個節日 */
+.gallery { padding: 8px 4px 12px; }
+.gallery h2 { font-family: "Noto Serif TC", "Songti TC", serif; font-size: clamp(1.75rem, 8vw, 2.7rem); font-weight: 600; line-height: 1.28; margin: 0 0 6px; text-wrap: balance; }
 .gallery h2 span { display: inline-block; }
-:root[lang="ja"] .gallery h2 { font-family: "Noto Serif JP", "Hiragino Mincho ProN", serif; font-size: clamp(1.9rem, 8vw, 3rem); }
-:root[lang="en"] .gallery h2 { font-size: clamp(2.1rem, 9vw, 3.4rem); }
+:root[lang="ja"] .gallery h2 { font-family: "Noto Serif JP", "Hiragino Mincho ProN", serif; font-size: clamp(1.55rem, 6.6vw, 2.3rem); }
+:root[lang="en"] .gallery h2 { font-size: clamp(1.6rem, 7vw, 2.4rem); }
 .gallery p { margin: 0 0 12px; color: var(--muted); max-width: 30em; }
 .gallery .link { font-size: .95rem; }
 .gallery .actions { align-items: center; gap: 8px 18px; margin: 0; }
 .pill.big { min-height: 52px; padding: 12px 26px; font-size: 1rem; margin: 0; }
-.art { margin: 18px 0 0; }
-.art img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; padding: 12px; background: var(--plain); box-shadow: 0 0 0 1px var(--plain-line), 0 14px 30px -18px rgba(60, 45, 30, .45); }
-.art figcaption { margin-top: 10px; font-size: .9rem; color: var(--muted); letter-spacing: .08em; }
-.night-art { display: none; } [data-theme="dark"] .night-art { display: block; } [data-theme="dark"] .day-art { display: none; }
 .next { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 16px; border-top: 1px solid var(--line); }
 .next button { font: inherit; width: 100%; min-height: 60px; text-align: left; background: none; border: 0; padding: 10px 0 6px; color: var(--ink); cursor: pointer; }
 .next b { display: block; font-family: "Noto Serif TC", "Songti TC", serif; font-size: 1.1rem; font-weight: 600; } .next small { color: var(--muted); font-size: .9rem; }
 .next button:hover b { text-decoration: underline; text-underline-offset: 4px; }
 @media (min-width: 900px) {
-  .gallery { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px); gap: 24px 64px; align-items: center; padding: 26px 8px 34px; }
-  .gallery .art { margin: 0; } .art img { padding: 20px; max-height: 620px; }
-  .next { margin-top: 34px; padding-top: 6px; }
+  .gallery { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 24px 48px; align-items: center; padding: 14px 8px 20px; }
+  .next { margin-top: 0; border-top: 0; border-left: 1px solid var(--line); padding-left: 28px; }
 }
 
 /* 月曆 */
