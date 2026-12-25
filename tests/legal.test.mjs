@@ -41,7 +41,9 @@ const USES = [
   [/gtag\(|google-analytics|googletagmanager|clarity\(|fbq\(/, '分析工具'], [/\b(KV|D1|R2)\b.*\b(put|prepare)\(|env\.DB\b/, '資料庫存放'],
 ];
 for (const [re, word] of USES) if (re.test(all)) need(policy.join().includes(word), `程式用到了「${word}」，隱私權政策沒有說明`);
-if (/env\.DB\b|"d1_databases"|"kv_namespaces"|"r2_buckets"/.test(all + read('wrangler.jsonc'))) need(!on.includes('沒有資料庫'), '程式有資料庫了，隱私權政策還寫「沒有資料庫」');
+if (/env\.DB\b|"d1_databases"|"kv_namespaces"|"r2_buckets"|"durable_objects"/.test(all + read('wrangler.jsonc'))) need(!on.includes('沒有資料庫'), '程式有資料庫了，隱私權政策還寫「沒有資料庫」');
+
+if (all.includes('cf-connecting-ip')) need(policy.every((p) => /計算同一個 IP 位址每分鐘和當天/.test(p) && p.includes('隔天刪除')), '有用 IP 計算次數，隱私權政策沒有說明');
 
 // 5. 送給 AI 的欄位只有場合、關係、語氣、語言、畫風
 const sent = [...(code['public/js/greetings.js'] + code['public/js/card.js']).matchAll(/body: JSON\.stringify\(\{([^}]*)\}\)/g)].map((m) => m[1].split(',').map((x) => x.split(':')[0].trim())).flat().sort();

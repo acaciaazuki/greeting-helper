@@ -19,6 +19,8 @@ export const TEXTS = {
   // AI 額度
   '今早': ["this morning", "今朝"], '明早': ["tomorrow", "明日の朝"], 'AI 額度已燒光，{0} 8 點恢復': ["AI limit used up. Back {0} at 8 AM (Taiwan time)", "AIの利用枠を使い切りました。{0}8時（台湾時間）に回復します"],
   '今天的免費 AI 額度用完了，改用事先準備好的問候語和插畫': ["Today's free AI limit is used up. Using ready-made greetings and pictures instead", "本日の無料AI枠を使い切ったため、用意してあるあいさつ文とイラストを使います"],
+  '今天的 AI {0}用完了，{1} 8 點恢復': ["Today's AI {0} limit is used up. Back {1} at 8 AM (Taiwan time)", "今日のAI{0}は上限に達しました。{1}8時（台湾時間）に回復します"],
+  '這個網路今天的 AI {0}用完了（同一個 Wi-Fi 一起算），{1} 8 點恢復。先用事先準備好的{2}': ["This network (everyone on the same Wi-Fi) has reached today's AI {0} limit. Back {1} at 8 AM (Taiwan time). Using a ready-made {2} for now", "このネットワーク（同じWi-Fiの全員）の今日のAI{0}は上限に達しました。{1}8時（台湾時間）に回復します。今回は用意済みの{2}を使います"],
   'AI 暫時沒有回應，改用事先準備好的{0}': ["AI isn't responding right now. Using a ready-made {0} instead", "AIが応答しないため、用意してある{0}を使います"],
   '問候語': ["greeting", "あいさつ文"], '插畫': ["picture", "イラスト"],
   '這台裝置沒辦法存檔': ["This device can't save files", "この端末では保存できません"],

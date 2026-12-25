@@ -1,6 +1,9 @@
 // Cloudflare Worker：/api/* 由這裡處理，其他路徑交給 public/ 裡的網頁檔案。
 import { OCCASIONS, RELATIONS, TONES, STYLES, LANGS, greetingMessages, imagePrompt, json, readBody, extractText } from './shared.js';
 import { account } from './account.js';
+import { Usage, spend, visitor } from './usage.js';
+
+export { Usage }; // 計數器，Cloudflare 會從這裡找
 
 // 可以在 Cloudflare 的環境變數 TEXT_MODEL、IMAGE_MODEL 換模型，不用改程式
 // 問候語用比較省額度的模型；它失敗時才改用備用模型
@@ -15,9 +18,14 @@ async function greeting(request, env) {
   }
   const messages = greetingMessages(body.occasion, body.relation, body.tone, body.lang);
   try {
+    const stop = await spend(env, 'text', visitor(request));
+    if (stop) return json({ error: stop }, 429);
     for (const model of [env.TEXT_MODEL || TEXT_MODEL, TEXT_FALLBACK]) {
+      const spare = model === TEXT_FALLBACK;
+      if (spare && await spend(env, 'fallback')) return json({ error: 'quota' }, 429);
       try {
-        const out = await env.AI.run(model, { messages, max_tokens: model === TEXT_FALLBACK ? 1500 : 400, temperature: 0.9 });
+        // 主要的模型要關掉「先思考」，不然 400 個字的上限會被思考用完、寫不出句子，每次都得改用貴很多的備用模型
+        const out = await env.AI.run(model, { messages, temperature: 0.9, ...(spare ? { max_tokens: 1500 } : { max_tokens: 400, chat_template_kwargs: { enable_thinking: false } }) });
         const text = extractText(out);
         if (text) return json({ text });
       } catch (e) {
@@ -73,6 +81,9 @@ async function image(request, env) {
   try {
     // 最多畫 2 次（省額度）：檢查到有字、畫錯東西或奇形怪狀就重畫（步數 8 是這個模型的上限，畫得比較細）
     for (let i = 0; i < 2; i++) {
+      const stop = await spend(env, 'image', i ? null : visitor(request)); // 重畫只算全站的，不算這個人的次數
+      if (stop && !i) return json({ error: stop }, 429);
+      if (stop) break;
       const out = await env.AI.run(env.IMAGE_MODEL || IMAGE_MODEL, { prompt: imagePrompt(body.occasion, style), steps: 8 });
       if (!out || !out.image) { log.push('no-image'); continue; }
       last = out.image;
@@ -90,12 +101,13 @@ async function image(request, env) {
   }
 }
 
-// AI 額度大家共用，所以擋掉兩種用法：不是從這個網站送來的、同一個 IP 一分鐘內要太多次的。
+// AI 額度大家共用，所以先擋掉兩種用法：不是從這個網站送來的、同一個 IP 一分鐘內要太多次的。
 // 次數由 Cloudflare 暫時計算（wrangler.jsonc 的 ratelimits），這裡不保存 IP。回傳 null 代表可以用
+// 每天的上限在 usage.js，真的要叫 AI 之前才算
 async function blocked(request, env, limiter) {
   if (request.headers.get('origin') !== new URL(request.url).origin) return json({ error: '請從網站使用' }, 403);
   if (!limiter) return null;
-  const { success } = await limiter.limit({ key: request.headers.get('cf-connecting-ip') || 'unknown' });
+  const { success } = await limiter.limit({ key: visitor(request) });
   return success ? null : json({ error: 'busy' }, 429);
 }
 

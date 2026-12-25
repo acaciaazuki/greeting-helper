@@ -44,16 +44,24 @@ let quotaUntil = 0;
 // 額度在世界標準時間 0 點（台灣早上 8 點）恢復；在那之前，「換一張圖」旁邊一直顯示提醒
 let emptyUntil = 0;
 const DAY = 24 * 3600 * 1000, TAIPEI = 8 * 3600 * 1000;
+// 這個網路今天的 AI 次數用完了，到哪個時間恢復（文字和圖片分開算）
+const dailyUntil = { text: 0, image: 0 };
+const nextReset = () => (Math.floor(Date.now() / DAY) + 1) * DAY;
+// 半夜到早上 8 點之間說「今早」，其他時間說「明早」
+const morning = () => (Math.floor((Date.now() + TAIPEI) / DAY) === Math.floor((nextReset() + TAIPEI) / DAY) ? t`今早` : t`明早`);
+const kindName = (kind) => (kind === 'image' ? t`插畫` : t`問候語`);
 const quotaNote = () => {
   const now = Date.now();
-  if (!state.settings.useAI || now >= emptyUntil) return '';
-  const today = Math.floor((now + TAIPEI) / DAY) === Math.floor((emptyUntil + TAIPEI) / DAY); // 半夜到早上 8 點之間
-  return t`AI 額度已燒光，${today ? t`今早` : t`明早`} 8 點恢復`;
+  if (!state.settings.useAI) return '';
+  if (now < emptyUntil) return t`AI 額度已燒光，${morning()} 8 點恢復`;
+  const kind = ['image', 'text'].find((k) => now < dailyUntil[k]);
+  return kind ? t`今天的 AI ${kindName(kind)}用完了，${morning()} 8 點恢復` : '';
 };
-const useAI = () => aiReady && state.settings.useAI && Date.now() >= quotaUntil;
+const useAI = (kind) => aiReady && state.settings.useAI && Date.now() >= Math.max(quotaUntil, dailyUntil[kind]);
 const READY = '事先寫好';
-function aiFailed(e, what) {
-  if (e && e.message === 'quota') { quotaUntil = Date.now() + 10 * 60 * 1000; emptyUntil = (Math.floor(Date.now() / DAY) + 1) * DAY; toast(t`今天的免費 AI 額度用完了，改用事先準備好的問候語和插畫`); } else if (e && e.message === 'busy') toast(t`請 AI 幫忙的次數太密了，等一分鐘再試。先用事先準備好的${what}`); else toast(t`AI 暫時沒有回應，改用事先準備好的${what}`);
+function aiFailed(e, kind) {
+  const what = kindName(kind);
+  if (e && e.message === 'daily') { dailyUntil[kind] = nextReset(); toast(t`這個網路今天的 AI ${what}用完了（同一個 Wi-Fi 一起算），${morning()} 8 點恢復。先用事先準備好的${what}`); } else if (e && e.message === 'quota') { quotaUntil = Date.now() + 10 * 60 * 1000; emptyUntil = nextReset(); toast(t`今天的免費 AI 額度用完了，改用事先準備好的問候語和插畫`); } else if (e && e.message === 'busy') toast(t`請 AI 幫忙的次數太密了，等一分鐘再試。先用事先準備好的${what}`); else toast(t`AI 暫時沒有回應，改用事先準備好的${what}`);
 }
 let current = null; // { contact, occasion, body, bgBlob, aiText }
 
@@ -249,10 +257,8 @@ async function openCard(contact, occasion, picture = null) {
   current = { contact, occasion, tone, body: composeTemplate(occasion, tone, avoidList(contact)), bgBlob: picture, variant: Math.floor(Math.random() * Math.max(1, sceneCount(occasion.id))), source: READY };
   renderToday();
   $('#preview').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  if (useAI()) {
-    if (!themed()) newAIText();
-    if (!picture) newAIImage(false);
-  }
+  if (useAI('text') && !themed()) newAIText();
+  if (useAI('image') && !picture) newAIImage(false);
 }
 
 function switchContact(id) {
@@ -264,7 +270,7 @@ function switchContact(id) {
   current.body = composeTemplate(current.occasion, current.tone, avoidList(c));
   current.source = READY;
   renderPreview();
-  if (useAI() && !themed()) newAIText();
+  if (useAI('text') && !themed()) newAIText();
 }
 
 // 只改這張卡片的語氣，聯絡人原本的設定不變
@@ -276,7 +282,7 @@ function switchTone(tone) {
   current.source = READY;
   renderPreview();
   $('#tone')?.focus();
-  if (useAI() && !themed()) newAIText();
+  if (useAI('text') && !themed()) newAIText();
 }
 
 let textNo = 0; // 等 AI 回覆時又換了語氣或對象，舊的回覆就不用
@@ -291,7 +297,7 @@ async function newAIText() {
     c.source = 'AI'; c.edited = null;
   } catch (e) {
     if (no !== textNo) return;
-    aiFailed(e, t`問候語`);
+    aiFailed(e, 'text');
     c.body = composeTemplate(c.occasion, c.tone, avoidList(c.contact));
     c.source = READY; c.edited = null;
   }
@@ -313,7 +319,7 @@ async function newAIImage(fresh) {
     if (fresh) emptyUntil = 0; // 真的畫出新圖，代表額度恢復了
   } catch (e) {
     if (no !== imageNo) return;
-    aiFailed(e, t`插畫`);
+    aiFailed(e, 'image');
     if (fresh) { c.bgBlob = null; c.variant++; }
   }
   setBusy('image', false);
@@ -332,22 +338,22 @@ function setTitle(t) {
   if (next.id !== current.occasion.id) { // 換到有專屬插畫的主題
     current.occasion = next; current.bgBlob = null;
     current.variant = Math.floor(Math.random() * sceneCount(next.id));
-    if (useAI()) newAIImage(false);
+    if (useAI('image')) newAIImage(false);
   }
   current.occasion.wish = t;
   current.body = composeTemplate(current.occasion, current.tone, avoidList(current.contact));
   current.source = READY; current.edited = null;
-  if (useAI() && !themed()) newAIText();
+  if (useAI('text') && !themed()) newAIText();
   return renderPreview();
 }
 function changeText() {
-  if (useAI() && !themed()) return newAIText();
+  if (useAI('text') && !themed()) return newAIText();
   current.body = composeTemplate(current.occasion, current.tone, [...avoidList(current.contact), current.body]);
   current.source = READY; current.edited = null;
   return renderPreview();
 }
 function changeImage() {
-  if (useAI() && !flower()) return newAIImage(true);
+  if (useAI('image') && !flower()) return newAIImage(true);
   current.bgBlob = null; current.variant++;
   return renderPreview();
 }
@@ -398,7 +404,7 @@ async function renderPreview() {
       el('button', { class: 'pill', onclick: changeText }, t`換一句`),
       el('button', { class: 'pill', onclick: changeImage }, t`換一張圖`),
       quotaNote() ? el('span', { class: 'quota', role: 'status' }, quotaNote()) : '',
-      useAI() ? el('label', { class: 'stylepick' }, t`畫風`,
+      useAI('image') ? el('label', { class: 'stylepick' }, t`畫風`,
         el('select', { 'aria-label': t`畫風`, onchange: (e) => pickStyle('imageStyle', e.target.value) },
           flowerGroup(),
           STYLE_GROUPS.map(([g, opts]) => el('optgroup', { label: tr(g) },
