@@ -24,7 +24,8 @@
 
 ## 隱私
 
-- 登入後，資料存在使用者 Google 雲端硬碟的「應用程式資料」隱藏空間。小伺服器只負責轉送，沒有資料庫、不留副本。
+- 登入後，資料存在使用者 Google 雲端硬碟的「應用程式資料」隱藏空間。小伺服器只負責轉送，不留副本。
+- 小伺服器自己只存當天請 AI 幫忙的次數。IP 會先換算成代碼才存，算法每天換，隔天早上 8 點刪除（Cloudflare 的備援紀錄最多保留 30 天）。
 - 登入憑證加密後放在 HttpOnly Cookie，網頁程式讀不到；登出時清除 Cookie、圖片和其他本機資料。
 - 沒登入時，輸入的內容關掉網頁就消失。還沒設定登入功能時，資料只存在使用者的瀏覽器。
 - 離線用的快取只有網站程式、圖示和字體，不存 `/api/` 的內容。登入的人沒有網路時看不到聯絡人，也不能修改，連上後會自動出現。
@@ -62,14 +63,15 @@
 | `public/js/fonts.js`、`public/fonts/` | 字體清單、字體檔 |
 | `public/js/legal.js`、`public/js/consent.js` | 隱私權政策和第三方授權清單、同意跳窗 |
 | `src/worker.js`、`src/shared.js` | Cloudflare 小伺服器：`/api/greeting`、`/api/image`、`/api/health`、`/api/me`、`/api/data`、`/api/auth/*` |
-| `wrangler.jsonc` | Cloudflare Workers 設定 |
+| `src/usage.js` | 每天請 AI 幫忙的次數上限（Cloudflare Durable Object 計數器） |
+| `wrangler.jsonc` | Cloudflare Workers 設定，每日上限的數字也在這裡 |
 | `tests/` | 自動檢查；`tests/stamp.mjs` 用來更新檔案指紋 |
 
 ## 測試
 
 ```sh
 node tests/run.mjs             # 一次跑完下面全部
-node tests/limit.test.mjs      # AI 額度的保護有沒有擋住外人和太密集的使用
+node tests/limit.test.mjs      # AI 額度的保護有沒有擋住外人、太密集和超過每日上限的使用
 node tests/legal.test.mjs      # 隱私權政策和授權清單有沒有跟上程式
 node tests/holidays.test.mjs   # 節日和節氣日期
 node tests/account.test.mjs    # 登入、存檔、衝突和登出
@@ -89,7 +91,7 @@ node tests/device.test.mjs     # iOS 檔案儲存、安裝方式
 1. Cloudflare 後台 → Workers & Pages → 建立應用程式 → 匯入存放庫，選 `greeting-helper`。
 2. 建置指令留空，部署指令用 `npx wrangler deploy`。
 
-其他分支推送後會自動產生預覽網址，設定在 `wrangler.jsonc` 的 `previews`；正式網站新增綁定時，這裡也要一起加。預覽網址沒有設定登入密鑰時，登入按鈕會隱藏。
+其他分支推送後會自動產生預覽網址，設定在 `wrangler.jsonc` 的 `previews`；正式網站新增綁定時，這裡也要一起加。預覽網址任何人都打得開，而且用同一份 AI 額度，所以每日上限設得很小（2 張圖、3 句）；合併後要到 Cloudflare 刪掉那個預覽。預覽網址沒有設定登入密鑰時，登入按鈕會隱藏。
 
 ### 開啟 Google 登入
 
@@ -102,9 +104,17 @@ node tests/device.test.mjs     # iOS 檔案儲存、安裝方式
 
 更換 `GOOGLE_CLIENT_SECRET` 後，所有人都要重新登入，資料不受影響。
 
-AI 只接受網站自己送出的請求，不能直接用網址呼叫；同一個 IP 一分鐘最多請 AI 寫 12 次、畫 6 次（`wrangler.jsonc` 的 `ratelimits`，次數由 Cloudflare 暫時計算，我們不保存 IP）。
+### AI 的使用上限
 
-要換 AI 模型，可以在 Cloudflare 設定環境變數 `TEXT_MODEL`、`IMAGE_MODEL`、`CHECK_MODEL`。免費方案每天有固定的 AI 額度，所有使用者共用，用完後網站會自動改用內建內容，並在「換一張圖」旁邊顯示恢復時間（台灣時間早上 8 點）。
+AI 只接受網站自己送出的請求，不能直接用網址呼叫。上限都在伺服器檢查，數字在 `wrangler.jsonc`：
+
+- **每分鐘**：同一個 IP 最多寫 12 次、畫 6 次（`ratelimits`，由 Cloudflare 暫時計算）。
+- **每天、每個網路**：同一個 IP 一天最多請 AI 畫 6 張圖、寫 40 句（`vars` 的 `DAILY_IMAGE`、`DAILY_TEXT`）。同一個 Wi-Fi 的人一起算；IPv6 只看前半段。
+- **每天、全站**：最多用掉 9000 單位的 AI 額度（`DAILY_SITE`）。免費方案整個 Cloudflare 帳號一天 10000，畫一張約 380、寫一句約 5（2026 年 12 月實際用量，寫在 `src/usage.js` 的 `COST`，換模型時要一起改），所以全站一天大約 23 張圖。
+
+台灣早上 8 點歸零。到上限時網站改用內建的問候語和插畫，並顯示什麼時候恢復。計數器壞掉時會停用 AI，不會變成沒有上限。圖片要重畫時只算全站的額度，不算那個人的次數。
+
+要換 AI 模型，可以在 Cloudflare 設定環境變數 `TEXT_MODEL`、`IMAGE_MODEL`、`CHECK_MODEL`。寫問候語的主要模型要關掉「先思考」，不然會寫不出句子，改用貴 80 倍的備用模型。
 
 ## iOS App
 

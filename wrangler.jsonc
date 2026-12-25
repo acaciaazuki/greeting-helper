@@ -20,8 +20,17 @@
     { "name": "TEXT_LIMIT", "namespace_id": "3101", "simple": { "limit": 12, "period": 60 } },
     { "name": "IMAGE_LIMIT", "namespace_id": "3102", "simple": { "limit": 6, "period": 60 } }
   ],
-  // 預覽網址（main 以外的分支）用的設定，不會自動沿用上面的，要另外寫
-  "previews": { "ai": { "binding": "AI" }, "ratelimits": [
+  // 每天的上限，台灣早上 8 點歸零。要調整就改這三個數字：
+  // DAILY_IMAGE、DAILY_TEXT：同一個網路（IP）一天可以請 AI 畫幾張圖、寫幾句
+  // DAILY_SITE：全站一天最多用掉多少 AI 額度。免費方案整個帳號共 10000，畫一張約 380、寫一句約 5；留 1000 給預覽和其他專案
+  "vars": { "DAILY_IMAGE": 6, "DAILY_TEXT": 40, "DAILY_SITE": 9000 },
+  // 記次數的計數器（src/usage.js 的 Usage），免費方案可以用
+  "durable_objects": { "bindings": [{ "name": "USAGE", "class_name": "Usage" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Usage"] }],
+  // 預覽網址（main 以外的分支）用的設定，不會自動沿用上面的，要另外寫。
+  // 預覽網址任何人都打得開，又用同一份 AI 額度，所以上限設得很小；每個預覽有自己的計數器
+  "previews": { "ai": { "binding": "AI" }, "vars": { "DAILY_IMAGE": 2, "DAILY_TEXT": 3, "DAILY_SITE": 1600 },
+    "durable_objects": { "bindings": [{ "name": "USAGE", "class_name": "Usage" }] }, "ratelimits": [
     { "name": "TEXT_LIMIT", "namespace_id": "3101", "simple": { "limit": 12, "period": 60 } },
     { "name": "IMAGE_LIMIT", "namespace_id": "3102", "simple": { "limit": 6, "period": 60 } }] }
 }
