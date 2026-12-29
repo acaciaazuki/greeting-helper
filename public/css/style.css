@@ -6,7 +6,7 @@
   --oat: #EAE3D8; --oat-btn: #DCD2C4;
   --plain: #FBF9F6; --plain-line: #ECE6DE; --chip: #EBE6DF; --nav: rgba(244,241,236,.94);
   --active: #5A6B55; --solid: #5A6B55; --link: #55664F; --term: #4F6B4B; --warn: #7E4A3F; --fest: #EFDDD8; --fest-ink: #96483F;
-  --line: rgba(74,69,66,.17); --line-soft: rgba(74,69,66,.08); --soft: rgba(255,255,255,.45); --field: rgba(255,255,255,.6);
+  --shine: #B9AFA5; --line: rgba(74,69,66,.17); --line-soft: rgba(74,69,66,.08); --soft: rgba(255,255,255,.45); --field: rgba(255,255,255,.6);
   --radius: 22px;
   color-scheme: light;
   font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
@@ -21,7 +21,7 @@
   --oat: #3B352D; --oat-btn: #544B3F;
   --plain: #2C2926; --plain-line: #433E39; --chip: #38332F; --nav: rgba(35,33,31,.94);
   --active: #B3C5AB; --solid: #5F7059; --link: #B3C5AB; --term: #B7D0AE; --warn: #E3B0A4; --fest: #5B3F39; --fest-ink: #F3BFB3;
-  --line: rgba(255,255,255,.2); --line-soft: rgba(255,255,255,.1); --soft: rgba(255,255,255,.09); --field: rgba(0,0,0,.2);
+  --shine: #FFFFFF; --line: rgba(255,255,255,.2); --line-soft: rgba(255,255,255,.1); --soft: rgba(255,255,255,.09); --field: rgba(0,0,0,.2);
   color-scheme: dark;
 }
 [data-theme="dark"] .pill:hover, [data-theme="dark"] .calbar select:hover { filter: brightness(1.12); }
@@ -81,6 +81,22 @@ ul { list-style: none; padding: 0; margin: 0; }
 .quota { align-self: center; padding: 0 6px; font-size: .85rem; color: var(--warn); }
 .actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
 .cardimg { width: 100%; height: auto; aspect-ratio: 4 / 5; border-radius: 16px; display: block; background: var(--chip); }
+/* 等 AI 時的提示：花在轉、一道淡光掃過文字，做完變成打勾。先留好高度，出現和消失時下面的內容才不會跳動 */
+#busy { display: flex; align-items: center; gap: 8px; min-height: 30px; margin: 8px 0; }
+.wait { display: inline-flex; flex: none; } .wait svg { display: block; }
+.wait g { transform-origin: 12px 12px; }
+.tick { opacity: 0; } .tick circle { fill: var(--solid); } .tick path { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; }
+#busy.done .flower { opacity: 0; } #busy.done .tick { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  #busy:not(.done) .flower { animation: turn 7s linear var(--at, 0s) infinite; }
+  #busy:not(.done) > span:last-child { color: transparent; background: linear-gradient(100deg, var(--muted) 42%, var(--shine) 50%, var(--muted) 58%) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; animation: shine 2.8s linear var(--at, 0s) infinite; }
+  #busy.done .tick { animation: pop .35s ease-out both; }
+  #busy.done .tick path { animation: draw .4s .15s ease-out both; }
+}
+@keyframes turn { to { transform: rotate(360deg); } }
+@keyframes shine { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes pop { from { opacity: 0; transform: scale(.5); } }
+@keyframes draw { from { stroke-dashoffset: 1; } }
 /* 輸入框的字至少 16px，iPhone 點了才不會自動放大畫面 */
 textarea, input, select { font: inherit; font-size: max(1rem, 16px); min-height: 44px; color: var(--ink); width: 100%; border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; background: var(--field); margin-top: 8px; }
 label { display: block; margin: 8px 0; font-size: .9rem; color: var(--muted); }

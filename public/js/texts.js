@@ -46,6 +46,7 @@ export const TEXTS = {
   '{0}{1}': ["{0}: {1}", "{0}：{1}"],
   // 問候卡
   '裝置空間不夠，這張圖沒有留下來。可以到「傳過的」刪掉用不到的圖片': ["Not enough space, so this picture wasn't kept. You can delete pictures you don't need under “Sent”", "空き容量が足りず、この画像は保存されませんでした。「送信履歴」で不要な画像を削除できます"],
+  '問候語和圖都好了': ["Greeting and picture are ready", "文章と絵ができました"], '問候語寫好了': ["Greeting is ready", "あいさつ文ができました"], '背景畫好了': ["Background is ready", "背景ができました"],
   'AI 正在寫問候語和畫圖…': ["AI is writing and drawing…", "AIが文章と絵を作っています…"], 'AI 正在寫問候語…': ["AI is writing a greeting…", "AIがあいさつ文を書いています…"], 'AI 正在畫背景，要等幾秒…': ["AI is drawing the background. This takes a few seconds…", "AIが背景を描いています。数秒お待ちください…"],
   '{0}問候卡': ["{0} card", "{0}のカード"], '{0}卡': ["{0} card", "{0}カード"], '問候語，可以直接修改': ["Greeting text, editable", "あいさつ文（編集できます）"], '問候卡預覽': ["Card preview", "カードのプレビュー"],
   '給誰': ["To", "宛先"], '不指定': ["No one in particular", "指定しない"], '卡片標題（可以自己打）': ["Card title (type your own if you like)", "カードのタイトル（自由に入力できます）"],
