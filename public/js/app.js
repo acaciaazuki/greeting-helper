@@ -12,7 +12,7 @@ import { t, tr, getLang, applyDisplay, LANGS, SIZES, THEMES_UI } from './i18n.js
 import { privacyNodes, licenseNodes } from './legal.js';
 import { askConsent } from './consent.js';
 import { account, init, siteLogin, persist, retry, login as goLogin, logout, removeCloud, moveLegacy } from './account.js';
-import { icon } from './icons.js';
+import { icon, waitFlower } from './icons.js';
 import { icsFor } from './ics.js';
 import { isNative } from './device.js';
 import { startPwa, startOffline, installState, install, canSaveFont, saveFont } from './pwa.js';
@@ -289,19 +289,21 @@ let textNo = 0; // 等 AI 回覆時又換了語氣或對象，舊的回覆就不
 async function newAIText() {
   if (!current) return;
   const c = current, no = ++textNo;
+  let ok = false;
   setBusy('text', true);
   try {
     const text = await aiGreeting(c.occasion, c.contact ? c.contact.relation : '同事', c.tone);
     if (no !== textNo) return;
     c.body = text;
     c.source = 'AI'; c.edited = null;
+    ok = true;
   } catch (e) {
     if (no !== textNo) return;
     aiFailed(e, 'text');
     c.body = composeTemplate(c.occasion, c.tone, avoidList(c.contact));
     c.source = READY; c.edited = null;
   }
-  setBusy('text', false);
+  setBusy('text', false, ok && c);
   if (current === c) renderPreview();
 }
 
@@ -311,23 +313,44 @@ let imageNo = 0; // 等 AI 畫圖時又換了畫風，舊的圖就不用
 async function newAIImage(fresh) {
   if (!current || flower()) return;
   const c = current, no = ++imageNo;
+  let ok = false;
   setBusy('image', true);
   try {
     const picture = await aiBackground(c.occasion, { fresh, style: state.settings.imageStyle || 'watercolor', onFull: () => toast(t`裝置空間不夠，這張圖沒有留下來。可以到「傳過的」刪掉用不到的圖片`) });
     if (no !== imageNo) return;
     c.bgBlob = picture;
     if (fresh) emptyUntil = 0; // 真的畫出新圖，代表額度恢復了
+    ok = true;
   } catch (e) {
     if (no !== imageNo) return;
     aiFailed(e, 'image');
     if (fresh) { c.bgBlob = null; c.variant++; }
   }
-  setBusy('image', false);
+  setBusy('image', false, ok && c);
   if (current === c) renderPreview();
 }
 
-const busy = { text: false, image: false };
-function setBusy(k, v) { busy[k] = v; const s = $('#busy'); if (s) s.textContent = busyText(); }
+// 等 AI 時的提示：小白花慢慢轉，做完變成打勾，過一下就收起來。
+// made 記這次做好了什麼、是哪張卡片的；沒有成功或已經換到別張卡片，就不打勾
+const busy = { text: false, image: false }, made = { text: null, image: null };
+function setBusy(k, v, card = null) {
+  if (v && !busy.text && !busy.image) made.text = made.image = null;
+  busy[k] = v; made[k] = card || null;
+  clearTimeout(setBusy.t);
+  if (!busy.text && !busy.image) setBusy.t = setTimeout(() => { made.text = made.image = null; showBusy(); }, 2600);
+  showBusy();
+}
+function showBusy() { $('#busy')?.replaceWith(busyLine()); }
+function busyLine() {
+  const waiting = busyText(), done = waiting ? '' : madeText(), line = el('p', { class: `muted${done ? ' done' : ''}`, id: 'busy' });
+  if (waiting || done) line.append(waitFlower(), el('span', {}, waiting || done));
+  line.style.setProperty('--at', `-${Math.round(performance.now())}ms`); // 畫面重畫時從原本的角度接著轉，不會跳回開頭
+  return line;
+}
+const madeText = () => {
+  const text = made.text && made.text === current, image = made.image && made.image === current;
+  return text && image ? t`問候語和圖都好了` : text ? t`問候語寫好了` : image ? t`背景畫好了` : '';
+};
 const busyText = () => (busy.text && busy.image ? t`AI 正在寫問候語和畫圖…` : busy.text ? t`AI 正在寫問候語…` : busy.image ? t`AI 正在畫背景，要等幾秒…` : '');
 
 // 萬用卡選了「謝謝您」這類標題時，用對應主題的句子；AI 不知道標題，寫出來會對不上。
@@ -389,7 +412,7 @@ async function renderPreview() {
       } })),
       el('div', { class: 'actions' }, THEMES.map(({ title }) => el('button', { class: `pill${title === occasion.wish ? ' dark' : ''}`, onclick: () => setTitle(title) }, tr(title))))) : null,
     canvas,
-    el('p', { class: 'muted', id: 'busy' }, busyText()),
+    busyLine(),
     text,
     el('label', {}, t`署名（印在卡片上，不會送給 AI）`, el('input', { value: state.settings.signature || '', maxlength: 30, placeholder: t`例如 小麒、行銷部 王小明`, oninput: (e) => {
       state.settings.signature = e.target.value; persist();

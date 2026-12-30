@@ -18,3 +18,13 @@ export function icon(name) {
   box.innerHTML = `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${PATHS[name] || ''}</svg>`;
   return box;
 }
+
+// 等 AI 時轉的小白花，配色和標誌一樣；做完時換成打勾（動畫在 style.css 的 #busy）
+const PETAL = 'M12 12C8.800 10.200 8 6 9.700 3.900c.7-.9 1.700-.8 2.300-.1.6-.7 1.600-.8 2.300.1C16 6 15.200 10.200 12 12z';
+export function waitFlower() {
+  const box = document.createElement('span');
+  box.className = 'wait'; box.setAttribute('aria-hidden', 'true');
+  box.innerHTML = `<svg viewBox="0 0 24 24" width="26" height="26"><g class="flower"><g fill="#FBF9F6" stroke="#A89C8C" stroke-width=".9" stroke-linejoin="round">${
+    [0, 72, 144, 216, 288].map((r) => `<path transform="rotate(${r} 12 12)" d="${PETAL}"/>`).join('')}</g><circle cx="12" cy="12" r="2.300" fill="#CFA24E"/></g><g class="tick"><circle cx="12" cy="12" r="10"/><path pathLength="1" d="m7.500 12.300 3.100 3.100 6-6.500"/></g></svg>`;
+  return box;
+}
